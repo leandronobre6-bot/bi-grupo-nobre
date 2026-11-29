@@ -1,0 +1,120 @@
+// Robo de conciliacao Setti -> Kommo (Grupo Nobre)
+// Roda no GitHub Actions (a nuvem do GitHub alcanca Setti e Kommo).
+// Segredos (env): SETTI_KEY, KOMMO_TOKEN (token longa duracao do Kommo), DRY_RUN ("true"=so mostra, nao escreve).
+// Regra (decisao do CEO 29/11/2026): toda venda FECHADA no Setti vira GANHO no Kommo, funil Comercial,
+// vendedor igual ao Setti (Leandro Nobre e Julio = "Grupo Nobre"), valor do Setti (POS = so a inscricao vl_matricula).
+// Cliente com varias vendas = 1 lead com a soma. Secretaria fica de fora. Cliente com varios leads abertos:
+// marca o mais recente como ganho e os demais abertos como perdido.
+
+const DRY = (process.env.DRY_RUN ?? 'true') !== 'false';
+const SETTI_KEY = process.env.SETTI_KEY;
+const KOMMO_TOKEN = process.env.KOMMO_TOKEN;
+const KOMMO = 'https://gruponobre.kommo.com';
+const SETTI = 'https://educacional24x7.com.br/advance4/api/v1';
+const COMERCIAL = 13666616;
+const SALES_PIPES = new Set([13666616, 13717480, 14214880, 12843076, 14632276, 14607980, 14703676]);
+
+function sellerId(vn) {
+  vn = (vn || '').toUpperCase();
+  if (vn.includes('BIANCA')) return 15365844;
+  if (vn.includes('MYRLA')) return 15886440;
+  if (vn.includes('LEANDRO MARTINS')) return 15584044;
+  if (vn.includes('ANA')) return 15365860;
+  if (vn.includes('CAMILA')) return 14450519;
+  if (vn.includes('MICHAEL')) return 15226992;
+  if (vn.includes('LARISSA')) return 14575620;
+  if (vn.includes('GUSTAVO')) return 14450515;
+  if (vn.includes('JULIO') || vn.includes('LEANDRO NOBRE')) return 14254259; // Grupo Nobre
+  if (vn.includes('SECRETARIA')) return 0; // excluir
+  return -1;
+}
+const dg = s => String(s || '').replace(/\D/g, '');
+const nn = n => (n && (n.nome || n.descricao)) || String(n);
+
+async function setti(ini, fim) {
+  const u = `${SETTI}/educacional/pacotescurso/listar?cod_unidade=1&status=3,5&dt_fechamento_ini=${ini}&dt_fechamento_fim=${fim}`;
+  const r = await fetch(u, { headers: { 'X-Api-Key': SETTI_KEY } });
+  if (!r.ok) throw new Error('Setti HTTP ' + r.status);
+  const j = await r.json();
+  return j.data || [];
+}
+async function kget(path) {
+  const r = await fetch(KOMMO + path, { headers: { Authorization: 'Bearer ' + KOMMO_TOKEN, Accept: 'application/json' } });
+  if (r.status === 204) return { _s: 204 };
+  const j = await r.json().catch(() => ({})); j._s = r.status; return j;
+}
+async function kwrite(path, method, body) {
+  if (DRY) return { _s: 'DRY' };
+  const r = await fetch(KOMMO + path, { method, headers: { Authorization: 'Bearer ' + KOMMO_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); j._s = r.status; return j;
+}
+const patch = (id, body) => kwrite('/api/v4/leads/' + id, 'PATCH', body);
+
+// mesesAtras: janela de conciliacao (mes atual + N meses anteriores)
+function janela(mesesAtras) {
+  const hoje = new Date();
+  const out = [];
+  for (let k = 0; k <= mesesAtras; k++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1);
+    const ini = new Date(d.getFullYear(), d.getMonth(), 1);
+    const fim = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const f = x => `${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')}/${x.getFullYear()}`;
+    out.push([f(ini), f(fim)]);
+  }
+  return out;
+}
+
+async function main() {
+  if (!SETTI_KEY || !KOMMO_TOKEN) throw new Error('Faltam segredos SETTI_KEY/KOMMO_TOKEN');
+  console.log('== Robo conciliacao Setti->Kommo == DRY_RUN=' + DRY);
+  const MESES = Number(process.env.MESES || 1); // 1 = mes atual + 1 anterior
+  // 1) junta vendas fechadas do Setti por cliente (telefone), valor certo
+  const byPhone = {};
+  for (const [ini, fim] of janela(MESES)) {
+    const pedidos = await setti(ini, fim);
+    console.log(`Setti ${ini}..${fim}: ${pedidos.length} pedidos fechados`);
+    for (const p of pedidos) {
+      const comp = p.comprador || {};
+      const fone = dg(comp.celular || comp.telefone); const l8 = fone.length >= 8 ? fone.slice(-8) : fone;
+      if (!l8) continue;
+      const vn = (p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor)) || '';
+      const sid = sellerId(vn); if (sid === 0 || sid === -1) continue; // Secretaria ou desconhecido
+      const ehPos = (p.itens || []).some(it => /p[oó]s/i.test(nn(it.natureza)));
+      const val = ehPos ? Math.round(p.vl_matricula || 0) : Math.round(p.vl_pedido || 0);
+      if (!byPhone[l8]) byPhone[l8] = { nome: comp.nome || '', fone, sid, val: 0 };
+      byPhone[l8].val += val;
+    }
+  }
+  const clientes = Object.values(byPhone);
+  console.log(`Clientes fechados no Setti na janela: ${clientes.length}`);
+
+  // 2) para cada cliente, concilia no Kommo
+  let criados = 0, ganhos = 0, jaGanho = 0, perdidos = 0, erros = 0;
+  for (const c of clientes) {
+    try {
+      const q = await kget('/api/v4/leads?query=' + encodeURIComponent(c.fone) + '&limit=50');
+      const leads = ((q._embedded && q._embedded.leads) || []).filter(l => SALES_PIPES.has(l.pipeline_id));
+      const wons = leads.filter(l => l.status_id === 142);
+      const opens = leads.filter(l => l.status_id !== 142 && l.status_id !== 143);
+      if (wons.length) {
+        const w = wons.sort((a, b) => b.id - a.id)[0];
+        await patch(w.id, { price: c.val, responsible_user_id: c.sid });
+        for (const o of opens) { await patch(o.id, { status_id: 143 }); perdidos++; }
+        jaGanho++;
+      } else if (opens.length) {
+        const o = opens.sort((a, b) => b.id - a.id)[0];
+        await patch(o.id, { status_id: 142, price: c.val, responsible_user_id: c.sid });
+        for (const x of opens) { if (x.id !== o.id) { await patch(x.id, { status_id: 143 }); perdidos++; } }
+        ganhos++;
+      } else {
+        const body = [{ name: c.nome, price: c.val, status_id: 142, pipeline_id: COMERCIAL, responsible_user_id: c.sid,
+          _embedded: { contacts: [{ name: c.nome, custom_fields_values: [{ field_code: 'PHONE', values: [{ value: c.fone, enum_code: 'WORK' }] }] }] } }];
+        await kwrite('/api/v4/leads/complex', 'POST', body);
+        criados++;
+      }
+    } catch (e) { erros++; console.log('ERRO cliente ' + c.fone + ': ' + (e.message || e)); }
+  }
+  console.log(`RESUMO: criados=${criados} ganhos_em_aberto=${ganhos} ja_ganho_ajustado=${jaGanho} leads_perdidos=${perdidos} erros=${erros}`);
+  if (DRY) console.log('MODO TESTE: nada foi escrito no Kommo. Para valer, rode com DRY_RUN=false.');
+}
+main().catch(e => { console.error('FALHA:', e); process.exit(1); });

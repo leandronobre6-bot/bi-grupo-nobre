@@ -1,0 +1,29 @@
+name: Robo conciliacao Setti-Kommo
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Modo teste (true = so mostra, nao escreve no Kommo)"
+        required: false
+        default: "true"
+  schedule:
+    - cron: "7 * * * *"   # de hora em hora
+permissions:
+  contents: read
+concurrency:
+  group: robo-conciliacao
+  cancel-in-progress: false
+jobs:
+  conciliar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar robo
+        env:
+          SETTI_KEY: ${{ secrets.SETTI_KEY }}
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          # Trava de seguranca: so escreve no Kommo quando a variavel de repositorio DRY_RUN estiver "false".
+          # No disparo manual, vale a opcao escolhida. Enquanto nao existir a variavel, fica em teste (true).
+          DRY_RUN: ${{ github.event.inputs.dry_run || vars.DRY_RUN || 'true' }}
+          MESES: "1"
+        run: node build/robo.js
