@@ -1690,7 +1690,7 @@ function encheSel(){
   if(!ST.sel||![...s.options].some(o=>o.value===ST.sel))ST.sel=atual(ST.tipo);s.value=ST.sel;
 }
 function init(){
-  {const at=V.atualizado||'';const ft=at?`Atualizado em ${at.slice(8,10)}/${at.slice(5,7)}/${at.slice(2,4)} às ${at.slice(11,16)}`:'';$('#stamp').innerHTML=(ft?`<b>${ft}</b><br>`:'')+`Vendas até ${fD(HOJE)} · Kommo até ${fD(K.gerado)}`;}
+  {const at=V.atualizado||'';const ft=at?`Atualizado em ${at.slice(8,10)}/${at.slice(5,7)}/${at.slice(2,4)} às ${at.slice(11,16)}`:'';$('#stamp').innerHTML=(ft?`<b>${ft}</b><br>`:'')+`Vendas até ${fD(V.conferido_ate||HOJE)} · Kommo até ${fD(K.gerado)}`;}
   $('#foot').textContent=`Fontes: ${V.fonte}; ${K.fonte}. ${K.obs} Funil, perdas e horários: histórico do Kommo (etapas desde 06/05/2026). Atendimento: mensagens do WhatsApp no Kommo${window.ATIV?` de ${fD(ATIV.desde)} a ${fD(ATIV.ate)}`:''}. Investimento: Meta Ads e cobranças da API oficial do WhatsApp. Vendas, faturamento e ticket pelo Setti; antes de 19/09/2024, pelo sistema antigo (nobre.adm.br), somados por mês e lançados no dia 15 de cada mês. Faturamento = valor dos cursos em pedidos fechados, sem devoluções. Ciclo = do dia 15 ao dia 14 do mês seguinte. O painel guarda só números e números de pedido; nomes, CPF, telefone e e-mail dos clientes não entram.`;
   const fv=$('#fVend');fv.appendChild(new Option('Toda a equipe',''));
   {const ult=new Map();R.forEach(r=>{if(!ult.has(r.v)||r.d>ult.get(r.v))ult.set(r.v,r.d)});const lim=addD(HOJE,-45);

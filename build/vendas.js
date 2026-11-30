@@ -199,7 +199,8 @@ async function main() {
   const br = new Date(agora.getTime() - 3 * 3600 * 1000); // BRT ~ UTC-3
   const carimbo = br.toISOString().replace('T', ' ').slice(0, 19);
   obj.gerado = carimbo;
-  obj.atualizado = agora.toISOString();
+  obj.atualizado = carimbo.replace(' ', 'T'); // horario de Brasilia (o cabecalho fatia direto, sem converter fuso)
+  obj.conferido_ate = carimbo.slice(0, 10); // ate que dia conferimos no Setti (hoje), mesmo que nao tenha venda nova no dia
   obj.fonte = 'API Setti Advance (GitHub Actions, de hora em hora): mes atual + ' + MESES + ' anterior(es) por data de fechamento, Status Fechado. Historico anterior preservado.';
   obj.exportacao = { pedidos: totPedidos, itens: totItens, janela: [...mesesSet].join(', '), fonte: 'API Setti Advance direta (runner GitHub), ' + carimbo + ' BRT' };
 
