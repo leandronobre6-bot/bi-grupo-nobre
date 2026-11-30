@@ -21,6 +21,16 @@ const HTML = path.join(__dirname, '..', 'comercial.html');
 const nn = v => (v && typeof v === 'object') ? (v.nome || v.descricao || v.nm || '') : (v == null ? '' : String(v));
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const dig = s => String(s || '').replace(/\D/g, '');
+const toks = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
+const titulo = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+// Casa o nome do vendedor da API (nome completo em MAIUSCULAS) com o ja cadastrado no BI,
+// reusando o cadastro quando TODOS os tokens do nome curto cabem no nome da API (mais especifico ganha).
+function normVendedor(apiName, vendBase) {
+  const at = new Set(toks(apiName));
+  let best = null, bestLen = -1;
+  for (const s of vendBase) { const st = toks(s); if (st.length && st.every(t => at.has(t)) && st.length > bestLen) { best = s; bestLen = st.length; } }
+  return best || titulo(apiName);
+}
 
 function janela(mesesAtras) {
   const hoje = new Date();
@@ -92,6 +102,7 @@ async function main() {
   const { lines, idx, obj } = carregaBloco();
   const cols = obj.cols; // ordem fixa
   const ci = {}; cols.forEach((c, i) => ci[c] = i);
+  const vendBase = obj.dims.vendedor.slice(); // nomes de vendedor ja cadastrados (antes de qualquer append)
   const dim = dimIndexer(obj.dims);
 
   // 1) puxa Setti na janela e monta as linhas novas
@@ -110,7 +121,8 @@ async function main() {
       const data = isoData(p.dt_fechamento);
       const ano = data.slice(0, 4) || String(new Date().getFullYear());
       const uf = pedidoUF(comp), cidade = pedidoCidade(comp);
-      const cond = nn(p.condicao_pagamento), forma = nn(p.forma_pagamento), vend = nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor);
+      const cond = nn(p.condicao_pagamento), forma = nn(p.forma_pagamento);
+      const vend = normVendedor(nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor), vendBase);
       const itens = p.itens || [];
       itens.forEach((it, i) => {
         totItens++;
