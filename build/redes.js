@@ -9,7 +9,7 @@ const path = require('path');
 
 const MODE = (process.env.REDES_MODE || 'dump').toLowerCase();
 const YT_KEY = process.env.YOUTUBE_KEY || '';
-const YT_HANDLES = (process.env.YT_HANDLES || '@nobreeduc,@gruponobreeducacao').split(',').map(s => s.trim()).filter(Boolean);
+const YT_HANDLES = (process.env.YT_HANDLES || '@gruponobreeducacao').split(',').map(s => s.trim()).filter(Boolean);
 const HTML = path.join(__dirname, '..', 'comercial.html');
 const n = x => Number(x) || 0;
 
