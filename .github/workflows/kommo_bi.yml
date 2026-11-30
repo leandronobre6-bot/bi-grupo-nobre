@@ -1,0 +1,40 @@
+name: Robo bloco Kommo do BI
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir (nao altera o BI) | apply = atualizar o BI"
+        required: false
+        default: "dump"
+  # schedule desligado ate validar; sera ligado depois (de hora em hora)
+permissions:
+  contents: write
+concurrency:
+  group: robo-kommo-bi
+  cancel-in-progress: false
+jobs:
+  kommo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir window.KOMMO (Kommo)
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          KOMMO_BI_MODE: ${{ github.event.inputs.mode || vars.KOMMO_BI_MODE || 'dump' }}
+          KMESES: "1"
+        run: node build/kommo_bi.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.KOMMO_BI_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js comercial.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add comercial.html data/version.json
+          git commit -m "Atualiza bloco Kommo do BI (window.KOMMO via API Kommo, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou apos retries"; exit 1
