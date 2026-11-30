@@ -148,22 +148,25 @@ async function main() {
   const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)));
   console.log(`Linhas atuais: ${obj.rows.length} | fora da janela (preservadas): ${antigasForaJanela.length} | dentro (serao trocadas): ${antigasDentro.length}`);
 
-  // 3) CONFERENCIA: compara, para pedidos que existem nos dois, a linha atual x a nova (ambas sem PII)
+  // 3) CONFERENCIA por PEDIDO (soma de todos os itens), que e o jeito certo com pedidos multi-item
   const chave = r => String(r[ci.pedido]);
-  const mapNovas = new Map(novas.map(r => [chave(r), r]));
+  const somaPorPedido = (rows) => { const m = {}; for (const r of rows) { const k = chave(r); m[k] = (m[k] || 0) + Number(r[ci.valor] || 0); } return m; };
+  const sNovo = somaPorPedido(novas), sAtual = somaPorPedido(antigasDentro);
   let iguais = 0, difs = 0, exemplosDif = [];
-  for (const a of antigasDentro) {
-    const nv = mapNovas.get(chave(a));
-    if (!nv) continue;
-    // compara valores numericos principais (valor, valor_tabela, acrescimo, matricula) e data
-    const mesmo = a[ci.data] === nv[ci.data] && r2(a[ci.valor]) === r2(nv[ci.valor]) &&
-      r2(a[ci.valor_tabela]) === r2(nv[ci.valor_tabela]) && r2(a[ci.acrescimo]) === r2(nv[ci.acrescimo]) &&
-      r2(a[ci.matricula]) === r2(nv[ci.matricula]);
-    if (mesmo) iguais++; else { difs++; if (exemplosDif.length < 6) exemplosDif.push({ pedido: chave(a), atual: a, novo: nv }); }
+  for (const k of Object.keys(sAtual)) {
+    if (!(k in sNovo)) continue;
+    if (r2(sAtual[k]) === r2(sNovo[k])) iguais++;
+    else { difs++; if (exemplosDif.length < 8) exemplosDif.push(`  ${k}: atual R$${r2(sAtual[k])} x novo R$${r2(sNovo[k])}`); }
   }
-  console.log(`CONFERENCIA (pedidos presentes nos dois): iguais=${iguais} diferentes=${difs}`);
-  if (exemplosDif.length) console.log('Exemplos de diferenca (atual x novo):\n' + exemplosDif.map(e =>
-    `  ${e.pedido}\n    atual: ${JSON.stringify(e.atual)}\n    novo : ${JSON.stringify(e.novo)}`).join('\n'));
+  console.log(`CONFERENCIA por pedido (soma dos itens): iguais=${iguais} diferentes=${difs} (de ${Object.keys(sAtual).length} pedidos no BI atual)`);
+  if (exemplosDif.length) console.log('Exemplos de diferenca de total por pedido:\n' + exemplosDif.join('\n'));
+
+  // 3b) DIAGNOSTICO de vendedor: nomes da API que NAO casam com a dimensao ja cadastrada (staff, nao e PII)
+  const dimsVendOrig = new Set(carregaBloco().obj.dims.vendedor.map(String));
+  const vendNovos = {};
+  for (const r of novas) { const nome = obj.dims.vendedor[r[ci.vendedor]]; if (!dimsVendOrig.has(String(nome))) vendNovos[nome] = (vendNovos[nome] || 0) + 1; }
+  const listaVendNovos = Object.entries(vendNovos).sort((a, b) => b[1] - a[1]);
+  console.log('Vendedores da API que NAO batem com o cadastro (nome -> qtd linhas):', JSON.stringify(Object.fromEntries(listaVendNovos)));
 
   // totais por mes (soma do campo valor) para o CEO conferir contra o numero da reuniao
   const somaMes = {};
