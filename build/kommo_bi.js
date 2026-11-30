@@ -52,6 +52,7 @@ function ymDeQuinzena(q) { return q.slice(0, 7); }
 // vendedor no padrao do BI: casa o nome do usuario do Kommo com a lista do bloco; Leandro Nobre/Julio -> "Grupo Nobre"
 function normVend(apiName, base) {
   const at = new Set(toks(apiName));
+  if (at.size === 0) return 'Sem responsável';
   if (at.has('julio') || (at.has('leandro') && at.has('nobre'))) return 'Grupo Nobre';
   let best = null, bl = -1;
   for (const s of base) { if (s === 'Grupo Nobre') continue; const st = toks(s); if (st.length && st.every(t => at.has(t)) && st.length > bl) { best = s; bl = st.length; } }
