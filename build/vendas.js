@@ -1,0 +1,199 @@
+// build/vendas.js - Reconstrói window.VENDAS do comercial.html a partir da API Setti (Grupo Nobre).
+// Roda no GitHub Actions (o runner alcança o Setti; a nuvem do Claude nao).
+// MODO (env VENDAS_MODE): "dump" (PADRAO: so mostra estrutura/numeros, NAO altera nada) | "apply" (reescreve o bloco).
+// Segredo (env): SETTI_KEY. Janela (env MESES): mes atual + N meses anteriores (padrao 1 = out+nov).
+// REPO PUBLICO: o log do Actions e publico. NUNCA imprimir nome/telefone/CPF/e-mail de cliente.
+// Regras de valor (confirmadas contra o bloco atual):
+//   valor_tabela = item.vl_curso ; acrescimo = item.vl_acrescimo ; matricula = vl_matricula (so no 1o item do pedido)
+//   valor = valor_tabela - acrescimo - matricula(da linha)   [arredondado a 2 casas]
+//   status = "Fechado" (so puxamos status 3,5). vendedor = nome individual (o BI agrupa Leandro Nobre+Julio).
+//   uf/cidade = endereco do comprador (nao e PII critico). NUNCA gravar aluno/comprador (nome) na linha.
+
+const fs = require('fs');
+const path = require('path');
+
+const MODE = (process.env.VENDAS_MODE || 'dump').toLowerCase();
+const SETTI_KEY = process.env.SETTI_KEY;
+const MESES = Number(process.env.MESES || 1);
+const SETTI = 'https://educacional24x7.com.br/advance4/api/v1';
+const HTML = path.join(__dirname, '..', 'comercial.html');
+
+const nn = v => (v && typeof v === 'object') ? (v.nome || v.descricao || v.nm || '') : (v == null ? '' : String(v));
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const dig = s => String(s || '').replace(/\D/g, '');
+
+function janela(mesesAtras) {
+  const hoje = new Date();
+  const out = [];
+  for (let k = 0; k <= mesesAtras; k++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1);
+    const ini = new Date(d.getFullYear(), d.getMonth(), 1);
+    const fim = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const f = x => `${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')}/${x.getFullYear()}`;
+    const ym = `${ini.getFullYear()}-${String(ini.getMonth() + 1).padStart(2, '0')}`;
+    out.push({ ini: f(ini), fim: f(fim), ym });
+  }
+  return out;
+}
+
+async function setti(ini, fim) {
+  const u = `${SETTI}/educacional/pacotescurso/listar?cod_unidade=1&status=3,5&dt_fechamento_ini=${ini}&dt_fechamento_fim=${fim}`;
+  const res = await fetch(u, { headers: { 'X-Api-Key': SETTI_KEY } });
+  if (!res.ok) throw new Error('Setti HTTP ' + res.status);
+  const j = await res.json();
+  return j.data || [];
+}
+
+// data ISO (YYYY-MM-DD) a partir do dt_fechamento do Setti (aceita d/m/Y, Y-m-d, ou com hora)
+function isoData(s) {
+  s = String(s || '').trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  m = s.match(/^(\d{2})-(\d{2})-(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return s.slice(0, 10);
+}
+
+function carregaBloco() {
+  const lines = fs.readFileSync(HTML, 'utf8').split('\n');
+  let idx = -1;
+  for (let i = 0; i < lines.length; i++) { if (lines[i].indexOf('window.VENDAS=') === 0) { idx = i; break; } }
+  if (idx < 0) throw new Error("nao achei 'window.VENDAS=' em comercial.html");
+  const obj = JSON.parse(lines[idx].replace(/^window\.VENDAS=/, '').replace(/;\s*$/, ''));
+  return { lines, idx, obj };
+}
+
+// indexador de dimensao: acha o valor na lista; se faltar, adiciona (mantem indices antigos).
+function dimIndexer(dims) {
+  const maps = {};
+  for (const k of Object.keys(dims)) { maps[k] = new Map(dims[k].map((v, i) => [String(v), i])); }
+  return function (campo, valor) {
+    valor = (valor == null || valor === '') ? '' : String(valor);
+    if (valor === '') return -1;
+    const m = maps[campo]; if (!m) return -1;
+    if (m.has(valor)) return m.get(valor);
+    const i = dims[campo].length; dims[campo].push(valor); m.set(valor, i); return i;
+  };
+}
+
+function pedidoUF(comp) {
+  return nn(comp.uf || comp.estado || comp.sigla_uf || comp.endereco_uf || '');
+}
+function pedidoCidade(comp) {
+  return nn(comp.cidade || comp.municipio || comp.endereco_cidade || comp.nm_cidade || '');
+}
+
+async function main() {
+  if (!SETTI_KEY) throw new Error('Falta segredo SETTI_KEY');
+  console.log('== VENDAS (Setti -> BI) == MODE=' + MODE + ' MESES=' + MESES);
+
+  const { lines, idx, obj } = carregaBloco();
+  const cols = obj.cols; // ordem fixa
+  const ci = {}; cols.forEach((c, i) => ci[c] = i);
+  const dim = dimIndexer(obj.dims);
+
+  // 1) puxa Setti na janela e monta as linhas novas
+  const janelas = janela(MESES);
+  const mesesSet = new Set(janelas.map(j => j.ym));
+  const novas = [];
+  let totPedidos = 0, totItens = 0;
+  let amostraKeys = null;
+  for (const j of janelas) {
+    const pedidos = await setti(j.ini, j.fim);
+    totPedidos += pedidos.length;
+    console.log(`Setti ${j.ini}..${j.fim} (${j.ym}): ${pedidos.length} pedidos fechados`);
+    for (const p of pedidos) {
+      const comp = p.comprador || {};
+      if (!amostraKeys) amostraKeys = { pedido: Object.keys(p), comprador: Object.keys(comp), item: Object.keys((p.itens || [])[0] || {}) };
+      const data = isoData(p.dt_fechamento);
+      const ano = data.slice(0, 4) || String(new Date().getFullYear());
+      const uf = pedidoUF(comp), cidade = pedidoCidade(comp);
+      const cond = nn(p.condicao_pagamento), forma = nn(p.forma_pagamento), vend = nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor);
+      const parc = nn(p.parcelas || p.qtd_parcelas || p.condicao_pagamento);
+      const itens = p.itens || [];
+      itens.forEach((it, i) => {
+        totItens++;
+        const vlCurso = r2(it.vl_curso), vlAcr = r2(it.vl_acrescimo);
+        const matr = i === 0 ? r2(p.vl_matricula) : 0;
+        const row = new Array(cols.length).fill(-1);
+        row[ci.data] = data;
+        row[ci.pedido] = `${p.num_pedido}-${i + 1}/${ano}`;
+        row[ci.vendedor] = dim('vendedor', vend);
+        row[ci.curso] = dim('curso', nn(it.curso));
+        row[ci.natureza] = dim('natureza', nn(it.natureza));
+        row[ci.status] = dim('status', 'Fechado');
+        row[ci.condicao] = dim('condicao', cond);
+        row[ci.forma] = dim('forma', forma);
+        row[ci.uf] = dim('uf', uf);
+        row[ci.valor] = r2(vlCurso - vlAcr - matr);
+        row[ci.valor_tabela] = vlCurso;
+        row[ci.devolucao] = it.dt_devolucao ? isoData(it.dt_devolucao) : '';
+        row[ci.cidade] = dim('cidade', cidade);
+        row[ci.parcelas] = dim('parcelas', parc);
+        row[ci.acrescimo] = vlAcr;
+        row[ci.matricula] = matr;
+        novas.push(row);
+      });
+    }
+  }
+  console.log(`Puxado: ${totPedidos} pedidos / ${totItens} itens na janela [${[...mesesSet].join(', ')}]`);
+  console.log('Campos do PEDIDO:', JSON.stringify(amostraKeys && amostraKeys.pedido));
+  console.log('Campos do COMPRADOR:', JSON.stringify(amostraKeys && amostraKeys.comprador));
+  console.log('Campos do ITEM:', JSON.stringify(amostraKeys && amostraKeys.item));
+
+  // 2) separa as linhas antigas: mantem as de FORA da janela; as de DENTRO serao substituidas
+  const antigasForaJanela = obj.rows.filter(r => !mesesSet.has(String(r[ci.data]).slice(0, 7)));
+  const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)));
+  console.log(`Linhas atuais: ${obj.rows.length} | fora da janela (preservadas): ${antigasForaJanela.length} | dentro (serao trocadas): ${antigasDentro.length}`);
+
+  // 3) CONFERENCIA: compara, para pedidos que existem nos dois, a linha atual x a nova (ambas sem PII)
+  const chave = r => String(r[ci.pedido]);
+  const mapNovas = new Map(novas.map(r => [chave(r), r]));
+  let iguais = 0, difs = 0, exemplosDif = [];
+  for (const a of antigasDentro) {
+    const nv = mapNovas.get(chave(a));
+    if (!nv) continue;
+    // compara valores numericos principais (valor, valor_tabela, acrescimo, matricula) e data
+    const mesmo = a[ci.data] === nv[ci.data] && r2(a[ci.valor]) === r2(nv[ci.valor]) &&
+      r2(a[ci.valor_tabela]) === r2(nv[ci.valor_tabela]) && r2(a[ci.acrescimo]) === r2(nv[ci.acrescimo]) &&
+      r2(a[ci.matricula]) === r2(nv[ci.matricula]);
+    if (mesmo) iguais++; else { difs++; if (exemplosDif.length < 6) exemplosDif.push({ pedido: chave(a), atual: a, novo: nv }); }
+  }
+  console.log(`CONFERENCIA (pedidos presentes nos dois): iguais=${iguais} diferentes=${difs}`);
+  if (exemplosDif.length) console.log('Exemplos de diferenca (atual x novo):\n' + exemplosDif.map(e =>
+    `  ${e.pedido}\n    atual: ${JSON.stringify(e.atual)}\n    novo : ${JSON.stringify(e.novo)}`).join('\n'));
+
+  // totais por mes (soma do campo valor) para o CEO conferir contra o numero da reuniao
+  const somaMes = {};
+  for (const r of novas) { const m = String(r[ci.data]).slice(0, 7); somaMes[m] = (somaMes[m] || 0) + Number(r[ci.valor] || 0); }
+  console.log('Soma do campo VALOR por mes (linhas novas):', JSON.stringify(Object.fromEntries(Object.entries(somaMes).map(([k, v]) => [k, r2(v)]))));
+  console.log('Amostra de 3 linhas novas:', JSON.stringify(novas.slice(0, 3)));
+
+  if (totItens === 0) { console.error('ABORTA: 0 itens puxados do Setti; nao mexer no bloco.'); process.exit(1); }
+
+  if (MODE !== 'apply') {
+    console.log('MODO CONFERENCIA: nada foi alterado. Para valer, rode com VENDAS_MODE=apply.');
+    return;
+  }
+
+  // 4) APPLY: monta o novo objeto preservando tudo, troca so as linhas da janela
+  obj.rows = antigasForaJanela.concat(novas).sort((a, b) => String(a[ci.data]).localeCompare(String(b[ci.data])));
+  const agora = new Date();
+  const br = new Date(agora.getTime() - 3 * 3600 * 1000); // BRT ~ UTC-3
+  const carimbo = br.toISOString().replace('T', ' ').slice(0, 19);
+  obj.gerado = carimbo;
+  obj.atualizado = agora.toISOString();
+  obj.fonte = 'API Setti Advance (GitHub Actions, de hora em hora): mes atual + ' + MESES + ' anterior(es) por data de fechamento, Status Fechado. Historico anterior preservado.';
+  obj.exportacao = { pedidos: totPedidos, itens: totItens, janela: [...mesesSet].join(', '), fonte: 'API Setti Advance direta (runner GitHub), ' + carimbo + ' BRT' };
+
+  // trava de formato: precisa ter rows nao-vazio e o campo gerado
+  if (!obj.gerado || !Array.isArray(obj.rows) || obj.rows.length < 1000) {
+    console.error('ABORTA: bloco novo suspeito (rows<1000 ou sem gerado). Nao gravar.');
+    process.exit(1);
+  }
+  lines[idx] = 'window.VENDAS=' + JSON.stringify(obj) + ';';
+  fs.writeFileSync(HTML, lines.join('\n'));
+  console.log(`OK: window.VENDAS reescrito. rows totais=${obj.rows.length} (novas=${novas.length}).`);
+}
+
+main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
