@@ -6,7 +6,8 @@ on:
         description: "dump = so conferir (nao altera o BI) | apply = atualizar o BI"
         required: false
         default: "dump"
-  # schedule desligado ate validar; sera ligado depois (de hora em hora)
+  schedule:
+    - cron: "47 * * * *"   # de hora em hora (minuto 47, longe dos outros robos)
 permissions:
   contents: write
 concurrency:
