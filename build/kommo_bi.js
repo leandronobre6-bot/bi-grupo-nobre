@@ -77,10 +77,12 @@ async function pipelinesPorNome() {
   return out;
 }
 
-async function leadsDoFunil(pipeId, desdeUnix) {
+// Puxa por DATA DE CRIACAO (enxuto; o filtro por updated_at traz quase tudo porque os robos tocam todos os leads).
+// Usa uma janela de criacao mais larga (pullUnix) para pegar leads criados antes mas FECHADOS dentro da janela do bloco.
+async function leadsDoFunil(pipeId, pullUnix) {
   const leads = [];
-  for (let page = 1; page <= 200; page++) {
-    const j = await kget(`/api/v4/leads?filter[pipeline_id][]=${pipeId}&filter[updated_at][from]=${desdeUnix}&page=${page}&limit=250`);
+  for (let page = 1; page <= 60; page++) {
+    const j = await kget(`/api/v4/leads?filter[pipeline_id][]=${pipeId}&filter[created_at][from]=${pullUnix}&page=${page}&limit=250`);
     const ls = (j._embedded && j._embedded.leads) || [];
     for (const l of ls) leads.push(l);
     if (ls.length < 250) break;
@@ -94,12 +96,14 @@ async function main() {
   const { lines, idx, obj } = carregaBloco();
   const vendBase = [...new Set(obj.rows.map(r => r[1]))];
 
-  // janela: primeiro dia de (mes atual - KMESES) em BRT
+  // JANELA DE ESCRITA: reconstroi as quinzenas de (mes atual - KMESES) ate hoje.
   const hoje = new Date(Date.now() - 3 * 3600 * 1000);
   const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - KMESES, 1, 3, 0, 0)); // 00:00 BRT
-  const desdeUnix = Math.floor(ini.getTime() / 1000);
   const ymMin = `${ini.getUTCFullYear()}-${String(ini.getUTCMonth() + 1).padStart(2, '0')}`;
-  console.log('Janela: quinzenas a partir de ' + ymMin + ' (updated_at >= ' + new Date(desdeUnix * 1000).toISOString() + ')');
+  // JANELA DE PUXADA (por data de criacao): mais larga, para pegar leads criados antes mas fechados dentro da janela de escrita.
+  const pullIni = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - (KMESES + 3), 1, 3, 0, 0));
+  const pullUnix = Math.floor(pullIni.getTime() / 1000);
+  console.log('Janela de escrita: quinzenas a partir de ' + ymMin + ' | puxada por created_at >= ' + pullIni.toISOString());
 
   const users = await todosUsuarios();
   console.log('Usuarios do Kommo: ' + Object.keys(users).length);
@@ -119,9 +123,9 @@ async function main() {
   };
   let totLeads = 0;
   for (const [pid, fnome] of alvos) {
-    const leads = await leadsDoFunil(pid, desdeUnix);
+    const leads = await leadsDoFunil(pid, pullUnix);
     totLeads += leads.length;
-    console.log(`Funil ${fnome} (${pid}): ${leads.length} leads movimentados na janela`);
+    console.log(`Funil ${fnome} (${pid}): ${leads.length} leads criados na janela de puxada`);
     for (const l of leads) {
       const vend = normVend(users[l.responsible_user_id] || '', vendBase);
       const qCri = quinzena(l.created_at);
