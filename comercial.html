@@ -776,8 +776,8 @@ function vGeral(P,box){
   // 16 — Faturamento Principia (novo): aprovado (efetivado) ao vivo pelo webhook
   if(pr)k.appendChild(kpi('Faturamento Principia',brl(pr.val),(P.pa>='2026-11-06'&&prP?varTxt(pr.val,prP.val,ref):'<span class="up">ao vivo</span>')+` · aprovado (efetivado) na Principia · ${nf.format(pr.q)} vendas${P.a<'2026-11-06'?' · parcial, webhook desde 06/11/2026':''}`));
   else k.appendChild(kpi('Faturamento Principia','conectando…',`aprovado (efetivado) no período, ao vivo · conecte o Google Drive na aba Principia para carregar`));
-  // 17 — Redes Sociais (YouTube ao vivo pela API gratuita)
-  try{var _R=window.REDES;if(_R&&_R.canais&&_R.canais.length){_R.canais.forEach(function(c){var un=c.rede==='YouTube'?'inscritos':'seguidores';k.appendChild(kpi(c.rede+' · '+(c.nome||c.handle),nf.format(c.inscritos||0)+' '+un,(c.videos?nf.format(c.videos)+' vídeos · ':'')+nf.format(c.views||0)+' visualizações · ao vivo pela API'));});}}catch(e){}
+  // 17 — Redes Sociais (YouTube, Instagram e Facebook ao vivo pela API gratuita)
+  try{var _R=window.REDES;if(_R&&_R.canais&&_R.canais.length){_R.canais.forEach(function(c){var un=c.rede==='YouTube'?'inscritos':'seguidores';var det=c.rede==='YouTube'?(nf.format(c.videos||0)+' vídeos · '+nf.format(c.views||0)+' visualizações'):(c.posts?nf.format(c.posts)+' publicações':'');k.appendChild(kpi(c.rede+' · '+(c.nome||c.handle),nf.format(c.inscritos||0)+' '+un,(det?det+' · ':'')+'ao vivo pela API'));});}}catch(e){}
   // fora da lista do CEO, mantidos no fim
   k.appendChild(kpi('Falta por dia',rt&&P.andamento?brl(rt.porDia):'–',rt&&P.andamento?`${rt.restam} dias até ${fD(P.b)} · faltam ${brl(rt.falta)}`:'só aparece no período em andamento com meta'));
   k.appendChild(kpi('Em aberto',brl(ab.val),`${nf.format(ab.ped)} pedidos aguardando fechamento`));

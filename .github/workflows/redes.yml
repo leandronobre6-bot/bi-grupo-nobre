@@ -21,6 +21,7 @@ jobs:
       - name: Reconstruir window.REDES (redes sociais)
         env:
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
           REDES_MODE: ${{ github.event.inputs.mode || vars.REDES_MODE || 'dump' }}
         run: node build/redes.js
       - name: Trava anti-PII e publicar (so no modo apply)
