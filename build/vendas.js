@@ -77,10 +77,12 @@ function dimIndexer(dims) {
 }
 
 function pedidoUF(comp) {
-  return nn(comp.uf || comp.estado || comp.sigla_uf || comp.endereco_uf || '');
+  const e = comp.endereco || {};
+  return nn(e.uf || e.estado || e.sigla_uf || comp.uf || comp.estado || '');
 }
 function pedidoCidade(comp) {
-  return nn(comp.cidade || comp.municipio || comp.endereco_cidade || comp.nm_cidade || '');
+  const e = comp.endereco || {};
+  return nn(e.cidade || e.municipio || e.nm_cidade || comp.cidade || comp.municipio || '');
 }
 
 async function main() {
@@ -104,12 +106,11 @@ async function main() {
     console.log(`Setti ${j.ini}..${j.fim} (${j.ym}): ${pedidos.length} pedidos fechados`);
     for (const p of pedidos) {
       const comp = p.comprador || {};
-      if (!amostraKeys) amostraKeys = { pedido: Object.keys(p), comprador: Object.keys(comp), item: Object.keys((p.itens || [])[0] || {}) };
+      if (!amostraKeys) amostraKeys = { pedido: Object.keys(p), comprador: Object.keys(comp), endereco: Object.keys(comp.endereco || {}), item: Object.keys((p.itens || [])[0] || {}) };
       const data = isoData(p.dt_fechamento);
       const ano = data.slice(0, 4) || String(new Date().getFullYear());
       const uf = pedidoUF(comp), cidade = pedidoCidade(comp);
       const cond = nn(p.condicao_pagamento), forma = nn(p.forma_pagamento), vend = nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor);
-      const parc = nn(p.parcelas || p.qtd_parcelas || p.condicao_pagamento);
       const itens = p.itens || [];
       itens.forEach((it, i) => {
         totItens++;
@@ -117,7 +118,7 @@ async function main() {
         const matr = i === 0 ? r2(p.vl_matricula) : 0;
         const row = new Array(cols.length).fill(-1);
         row[ci.data] = data;
-        row[ci.pedido] = `${p.num_pedido}-${i + 1}/${ano}`;
+        row[ci.pedido] = String(p.num_pedido || '');
         row[ci.vendedor] = dim('vendedor', vend);
         row[ci.curso] = dim('curso', nn(it.curso));
         row[ci.natureza] = dim('natureza', nn(it.natureza));
@@ -129,7 +130,7 @@ async function main() {
         row[ci.valor_tabela] = vlCurso;
         row[ci.devolucao] = it.dt_devolucao ? isoData(it.dt_devolucao) : '';
         row[ci.cidade] = dim('cidade', cidade);
-        row[ci.parcelas] = dim('parcelas', parc);
+        row[ci.parcelas] = -1; // API Setti nao traz parcelas; deixa vazio (nao polui a dimensao)
         row[ci.acrescimo] = vlAcr;
         row[ci.matricula] = matr;
         novas.push(row);
@@ -139,6 +140,7 @@ async function main() {
   console.log(`Puxado: ${totPedidos} pedidos / ${totItens} itens na janela [${[...mesesSet].join(', ')}]`);
   console.log('Campos do PEDIDO:', JSON.stringify(amostraKeys && amostraKeys.pedido));
   console.log('Campos do COMPRADOR:', JSON.stringify(amostraKeys && amostraKeys.comprador));
+  console.log('Campos do ENDERECO:', JSON.stringify(amostraKeys && amostraKeys.endereco));
   console.log('Campos do ITEM:', JSON.stringify(amostraKeys && amostraKeys.item));
 
   // 2) separa as linhas antigas: mantem as de FORA da janela; as de DENTRO serao substituidas
