@@ -1,0 +1,40 @@
+name: Robo operacional FILA/RETORNO (Kommo)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir | apply = atualizar o BI"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "52 * * * *"
+permissions:
+  contents: write
+concurrency:
+  group: robo-comercial-ops
+  cancel-in-progress: false
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir FILA/RETORNO (API Kommo)
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          OPS_MODE: ${{ github.event.inputs.mode || vars.OPS_MODE || 'dump' }}
+        run: node build/comercial_ops.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.OPS_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js comercial.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add comercial.html data/version.json
+          git commit -m "Atualiza FILA/RETORNO do BI (fila/follow-up via API Kommo)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo ok; exit 0; fi
+            git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou"; exit 1
