@@ -74,7 +74,7 @@ async function main() {
   console.log('Meses lidos: ' + meses.length + ' (' + (meses[0] || '-') + ' a ' + (meses[meses.length - 1] || '-') + ')');
   const cicloMes = hojeISO().slice(0, 7);
   console.log('Gasto do mes atual (' + cicloMes + '): R$' + (porMes[cicloMes] ? porMes[cicloMes][0] : 0));
-  meses.slice(-4).forEach(m => console.log('  ' + m + ': R$' + porMes[m][0] + ' | impr=' + porMes[m][1] + ' | cliques=' + porMes[m][3] + ' | leads=' + porMes[m][5]));
+  meses.forEach(m => console.log('  ' + m + ': R$' + porMes[m][0] + ' | impr=' + porMes[m][1] + ' | cliques=' + porMes[m][3] + ' | leads=' + porMes[m][5]));
 
   if (meses.length === 0) { console.error('ABORTA: 0 meses lidos; nao mexer.'); process.exit(1); }
   if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado. Para valer, META_MODE=apply.'); return; }
