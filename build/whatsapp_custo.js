@@ -58,8 +58,13 @@ function main() {
   // Preserva meses anteriores ao "desde" (historico antigo, qualquer moeda); substitui de "desde" em diante por BRL do JSON.
   const antigos = (M.obj.whatsapp_pago || []).filter(r => String(r[0]) < desde);
   const novas = meses.filter(m => m >= desde).map(m => [m, moeda, r2(data.meses[m])]);
-  M.obj.whatsapp_pago = antigos.concat(novas).sort((a, b) => (String(a[0]) + a[1]).localeCompare(String(b[0]) + b[1]));
-  M.obj.wa_fonte = data.fonte || 'Gerenciador do WhatsApp (leitura manual 3x/semana)';
+  const novoArr = antigos.concat(novas).sort((a, b) => (String(a[0]) + a[1]).localeCompare(String(b[0]) + b[1]));
+  const fonte = data.fonte || 'Gerenciador do WhatsApp (leitura manual 3x/semana)';
+  // So reescreve se o conteudo mudou de verdade (evita commit/recarga a toa a cada rodada).
+  const igual = JSON.stringify(M.obj.whatsapp_pago) === JSON.stringify(novoArr) && M.obj.wa_fonte === fonte;
+  if (igual) { console.log('Sem mudanca no custo: nada reescrito.'); return; }
+  M.obj.whatsapp_pago = novoArr;
+  M.obj.wa_fonte = fonte;
   M.obj.wa_gerado = agora();
   lines[M.idx] = 'window.MKT=' + JSON.stringify(M.obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));
