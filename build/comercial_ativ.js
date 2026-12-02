@@ -147,7 +147,32 @@ async function main() {
   const mediana = somaGlobal.length ? Math.round(somaGlobal[Math.floor(somaGlobal.length / 2)] * 10) / 10 : 0;
   const hora = Array.from({ length: 24 }, (_, h) => [h, horaAg[h] || 0]);
 
+  // INDIC: le as notas "INDICACAO_BOT" que o robo do Kommo (Salesbot) coloca no lead quando o cliente
+  // menciona indicacao na conversa. Cada nota ja traz responsible_user_id (vendedor) e entity_id (lead).
+  const MARCADOR = 'INDICACAO_BOT';
+  const indPorVend = {}; // vendedor -> Set(leadId)
+  let totNotas = 0;
+  for (let p = 1; p <= 200; p++) {
+    let j;
+    try { j = await kget(`/api/v4/leads/notes?filter[note_type]=common&filter[created_at][from]=${from}&order[created_at]=desc&page=${p}&limit=250`); }
+    catch (e) { console.log('  notas parou na pag ' + p + ' (' + (e && e.message) + ')'); break; }
+    const ns = (j._embedded && j._embedded.notes) || [];
+    for (const n of ns) {
+      totNotas++;
+      const txt = (n.params && (n.params.text || n.params.service || '')) || '';
+      if (String(txt).indexOf(MARCADOR) < 0) continue;
+      const vend = normVend(users[n.responsible_user_id] || '');
+      if (NAO_VEND.has(vend)) continue;
+      (indPorVend[vend] = indPorVend[vend] || new Set()).add(n.entity_id);
+    }
+    if (ns.length < 250) break;
+  }
+  const indRows = Object.keys(indPorVend).map(v => [v, 0, indPorVend[v].size]).sort((a, b) => b[2] - a[2]);
+  const indTotal = indRows.reduce((s, r) => s + r[2], 0);
+
   console.log('ATIV linhas (dia x vendedor): ' + rows.length + ' | mediana resposta=' + mediana + ' min | respondidas=' + respondidasTot);
+  console.log('INDIC (notas ' + MARCADOR + '): ' + indTotal + ' indicacoes | notas common lidas=' + totNotas);
+  indRows.forEach(r => console.log(`  ${r[0]}: conseguidas=${r[2]}`));
   console.log('Atividade por vendedor (total enviadas / respondidas):');
   const porV = {}; rows.forEach(r => { porV[r[1]] = porV[r[1]] || { env: 0, resp: 0 }; porV[r[1]].env += r[2]; porV[r[1]].resp += r[7]; });
   Object.keys(porV).sort((a, b) => porV[b].env - porV[a].env).forEach(v => console.log(`  ${v}: enviadas=${porV[v].env} respondidas=${porV[v].resp}`));
@@ -163,10 +188,15 @@ async function main() {
   A.obj.vendedor_dia = rows; A.obj.hora = hora; A.obj.gerado = carimbo;
   A.obj.fonte = 'API Kommo (eventos outgoing/incoming_chat_message)';
   lines[A.idx] = 'window.ATIV=' + JSON.stringify(A.obj) + ';';
-  // INDIC fica manual (vendedor lanca). O evento do Kommo NAO traz o texto da mensagem,
-  // so o id (value_after=[{message:{id,talk_id}}]), entao nao da pra detectar "indicacao" no chat
-  // por esta API. Por isso NAO sobrescrevemos INDIC.rows aqui (preserva o que foi lancado a mao).
+  // INDIC: vem das notas INDICACAO_BOT que o Salesbot do Kommo poe no lead quando o cliente
+  // cita indicacao na conversa. So sobrescreve se achou alguma (senao preserva o que houver).
+  if (indRows.length > 0) {
+    const I = carregaBloco(lines, 'INDIC');
+    I.obj.desde = desde; I.obj.rows = indRows; I.obj.gerado = carimbo;
+    I.obj.obs = 'Automatico: robo do Kommo marca o lead quando o cliente cita indicacao na conversa; conta por vendedor. Vendedor tambem pode lancar manual.';
+    lines[I.idx] = 'window.INDIC=' + JSON.stringify(I.obj) + ';';
+  }
   fs.writeFileSync(HTML, lines.join('\n'));
-  console.log('OK: window.ATIV reescrito (INDIC fica manual, preservado). gerado=' + carimbo);
+  console.log('OK: window.ATIV' + (indRows.length ? ' e INDIC' : '') + ' reescrito. gerado=' + carimbo);
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
