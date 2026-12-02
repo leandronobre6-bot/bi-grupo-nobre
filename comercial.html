@@ -1744,7 +1744,7 @@ window.AGORA={"esp":{"total":339,"faixas":[1,4,22,312],"por_funil":[["Recuperaç
 
 </script>
 <script>
-// Bloco "Fila de espera agora" e "Entrada após as 19h de 05/11" (pedido do CEO, 06/11/2026).
+// Bloco "Fila de espera agora" e "Entrada de hoje" (pedido do CEO, 06/11/2026).
 // Mostra no topo de todas as abas. Só números somados, sem dados de clientes.
 (function () {
   const A = window.AGORA; if (!A) return;
@@ -1771,12 +1771,12 @@ window.AGORA={"esp":{"total":339,"faixas":[1,4,22,312],"por_funil":[["Recuperaç
   g1.appendChild(card('Fila de espera agora, por vendedor', 'Vendedor = responsável atual do lead no Kommo.', tabela(['Vendedor', ...FX, 'Total'], E.por_vend, [1, 2, 3, 4, 5])));
   const N = A.nov;
   const ks2 = mk('div', 'kpis');
-  ks2.appendChild(kpi('Entrada após as 19h de 05/11', nf.format(N.total), 'leads criados no Kommo de ' + N.desde + ' até ' + N.ate, true));
+  ks2.appendChild(kpi('Entrada de hoje', nf.format(N.total), 'leads criados no Kommo de ' + N.desde + ' até ' + N.ate, true));
   N.funil.slice(0, 4).forEach(f => ks2.appendChild(kpi(f[0], nf.format(f[1]), 'leads novos')));
   if (A.site) ks2.appendChild(kpi('Ver preço no site', nf.format(A.site.total), A.site.obs));
   const g2 = mk('div', 'grid');
-  g2.appendChild(card('Entrada após as 19h de 05/11, hora a hora', 'Hora de Brasília em que o lead foi criado, por funil.', tabela(['Hora', ...N.funis, 'Total'], N.hora, N.funis.map((_, i) => i + 1).concat([N.funis.length + 1]))));
-  g2.appendChild(card('Entrada após as 19h de 05/11, por origem', 'Origem = campo de origem do lead, fonte de entrada do Kommo ou primeira etiqueta.', tabela(['Origem', 'Funil', 'Leads'], N.origem, [2])));
+  g2.appendChild(card('Entrada de hoje, hora a hora', 'Hora de Brasília em que o lead foi criado, por funil.', tabela(['Hora', ...N.funis, 'Total'], N.hora, N.funis.map((_, i) => i + 1).concat([N.funis.length + 1]))));
+  g2.appendChild(card('Entrada de hoje, por origem', 'Origem = campo de origem do lead, fonte de entrada do Kommo ou primeira etiqueta.', tabela(['Origem', 'Funil', 'Leads'], N.origem, [2])));
   sec.appendChild(ks); sec.appendChild(g1); sec.appendChild(ks2); sec.appendChild(g2);
   sec.style.marginTop = "24px"; alvo0.appendChild(sec);
 })();
