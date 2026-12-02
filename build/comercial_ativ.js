@@ -57,6 +57,17 @@ async function main() {
   if (!TOKEN) throw new Error('Falta segredo KOMMO_TOKEN');
   console.log('== comercial_ativ (ATIV/INDIC) == MODE=' + MODE + ' DIAS=' + DIAS);
   const from = Math.floor((Date.now() - DIAS * 86400 * 1000) / 1000);
+  if (MODE === 'debug') {
+    const j = await kget(`/api/v4/events?filter[type]=incoming_chat_message&filter[created_at][from]=${from}&page=1&limit=5`);
+    const evs = (j._embedded && j._embedded.events) || [];
+    console.log('qtd=' + evs.length);
+    for (const e of evs.slice(0, 3)) {
+      console.log('--- evento ---');
+      console.log('keys=' + JSON.stringify(Object.keys(e)));
+      console.log('value_after=' + JSON.stringify(e.value_after));
+    }
+    return;
+  }
   const users = await usuarios();
 
   // puxa eventos de mensagem (entra e sai) na janela
