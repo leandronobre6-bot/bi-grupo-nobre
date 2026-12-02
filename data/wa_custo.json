@@ -1,0 +1,11 @@
+{
+  "desde": "2026-10",
+  "moeda": "BRL",
+  "fonte": "Gerenciador do WhatsApp (leitura 3x/semana), soma das 2 contas oficiais",
+  "contas": ["Nobreplay (11 92559-1349)", "Nobre Educacao (11 92515-8598)"],
+  "atualizado": "",
+  "meses": {
+    "2026-10": 5046.07,
+    "2026-11": 604.51
+  }
+}
