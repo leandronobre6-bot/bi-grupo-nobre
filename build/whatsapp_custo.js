@@ -32,6 +32,23 @@ const ymDe = sec => { const d = new Date(sec * 1000 - 3 * 3600 * 1000); return d
 async function main() {
   if (!TOKEN) throw new Error('Falta segredo META_TOKEN');
   console.log('== whatsapp_custo == MODE=' + MODE + ' WABAS=' + WABAS.join(',') + ' desde=' + DESDE_YM);
+  if (MODE === 'probe') {
+    // 1) permissoes do token
+    const perm = await graph('/me/permissions');
+    const concedidas = ((perm.j.data) || []).filter(p => p.status === 'granted').map(p => p.permission);
+    console.log('Permissoes do token: ' + concedidas.join(', '));
+    console.log('Tem whatsapp?: ' + concedidas.filter(p => /whatsapp/i.test(p)).join(',') || '(nenhuma)');
+    // 2) tenta listar WABAs sob os portfolios de negocio
+    for (const biz of ['2419165905193341', '144548844017936']) {
+      for (const rel of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+        const { status, j } = await graph(`/${biz}/${rel}?fields=id,name&limit=50`);
+        if (j.error) { console.log(`biz ${biz}/${rel}: ERRO ${j.error.code} ${j.error.message}`); continue; }
+        const ws = j.data || [];
+        console.log(`biz ${biz}/${rel}: ${ws.length} contas -> ` + ws.map(w => w.id + ' (' + (w.name || '?') + ')').join(' | '));
+      }
+    }
+    return;
+  }
   const [ay, am] = DESDE_YM.split('-').map(Number);
   const start = Math.floor(Date.UTC(ay, am - 1, 1) / 1000);
   const end = Math.floor(Date.now() / 1000);
