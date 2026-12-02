@@ -10,7 +10,8 @@ const MODE = (process.env.WA_MODE || 'dump').toLowerCase();
 const TOKEN = process.env.META_TOKEN;
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const HTML = path.join(__dirname, '..', 'comercial.html');
-const WABAS = (process.env.WA_WABAS || '1449224473733724,1439724318263670').split(',').map(s => s.trim()).filter(Boolean);
+const WABAS_ENV = (process.env.WA_WABAS || '').split(',').map(s => s.trim()).filter(Boolean);
+const BUSINESSES = (process.env.WA_BUSINESSES || '2419165905193341,144548844017936').split(',').map(s => s.trim()).filter(Boolean);
 const DESDE_YM = process.env.WA_DESDE || '2026-05';
 
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -29,9 +30,27 @@ function carregaBloco(lines, nome) {
 }
 const ymDe = sec => { const d = new Date(sec * 1000 - 3 * 3600 * 1000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 
+// Descobre as contas WABA automaticamente (sem IDs chumbados): varre as empresas e pega as contas proprias e de cliente.
+async function descobrirWabas() {
+  const achadas = new Map(); // id -> nome
+  for (const biz of BUSINESSES) {
+    for (const rel of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+      let after = '';
+      for (let pg = 0; pg < 20; pg++) {
+        const { j } = await graph(`/${biz}/${rel}?fields=id,name&limit=50${after ? '&after=' + after : ''}`);
+        if (j.error) break;
+        (j.data || []).forEach(w => achadas.set(String(w.id), w.name || '?'));
+        const cur = j.paging && j.paging.cursors;
+        if (cur && cur.after && j.data && j.data.length) after = cur.after; else break;
+      }
+    }
+  }
+  return achadas; // Map
+}
+
 async function main() {
   if (!TOKEN) throw new Error('Falta segredo META_TOKEN');
-  console.log('== whatsapp_custo == MODE=' + MODE + ' WABAS=' + WABAS.join(',') + ' desde=' + DESDE_YM);
+  console.log('== whatsapp_custo == MODE=' + MODE + ' WABAS_ENV=' + (WABAS_ENV.join(',') || '(auto)') + ' desde=' + DESDE_YM);
   if (MODE === 'probe') {
     // 1) permissoes do token
     const perm = await graph('/me/permissions');
@@ -39,7 +58,7 @@ async function main() {
     console.log('Permissoes do token: ' + concedidas.join(', '));
     console.log('Tem whatsapp?: ' + concedidas.filter(p => /whatsapp/i.test(p)).join(',') || '(nenhuma)');
     // 2) tenta listar WABAs sob os portfolios de negocio
-    for (const biz of ['2419165905193341', '144548844017936']) {
+    for (const biz of BUSINESSES) {
       for (const rel of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
         const { status, j } = await graph(`/${biz}/${rel}?fields=id,name&limit=50`);
         if (j.error) { console.log(`biz ${biz}/${rel}: ERRO ${j.error.code} ${j.error.message}`); continue; }
@@ -47,12 +66,25 @@ async function main() {
         console.log(`biz ${biz}/${rel}: ${ws.length} contas -> ` + ws.map(w => w.id + ' (' + (w.name || '?') + ')').join(' | '));
       }
     }
+    // 3) tenta ler cada WABA informado por env (teste direto)
+    for (const waba of WABAS_ENV) {
+      const { j } = await graph(`/${waba}?fields=id,name,currency,timezone_id`);
+      if (j.error) console.log(`WABA env ${waba}: ERRO ${j.error.code} ${j.error.message}`);
+      else console.log(`WABA env ${waba}: OK nome=${j.name || '?'} moeda=${j.currency || '?'}`);
+    }
     return;
   }
+  // Monta a lista de WABAs: descobertas automaticamente, unidas com as do env (se houver).
+  const descobertas = await descobrirWabas();
+  const WABAS = [...new Set([...descobertas.keys(), ...WABAS_ENV])];
+  console.log('WABAs descobertas: ' + (descobertas.size ? [...descobertas.entries()].map(([id, n]) => id + ' (' + n + ')').join(' | ') : '(nenhuma)'));
+  console.log('WABAs a ler (' + WABAS.length + '): ' + WABAS.join(', '));
+  if (!WABAS.length) { console.error('ABORTA: nenhuma conta WABA encontrada. Atribua o usuario de sistema as contas do WhatsApp. Nao mexer.'); process.exit(2); }
+
   const [ay, am] = DESDE_YM.split('-').map(Number);
   const start = Math.floor(Date.UTC(ay, am - 1, 1) / 1000);
   const end = Math.floor(Date.now() / 1000);
-  const porMes = {}; // YYYY-MM -> custo USD somado das 2 contas
+  const porMes = {}; // YYYY-MM -> custo USD somado das contas
   let okContas = 0;
   for (const waba of WABAS) {
     const campos = `conversation_analytics.start(${start}).end(${end}).granularity(MONTHLY).phone_numbers([]).metric_types(["COST","CONVERSATION"]).dimensions(["CONVERSATION_CATEGORY"])`;
