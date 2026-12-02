@@ -1,0 +1,42 @@
+name: Robo SETTI_KOMMO (conciliacao, leitura)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = conferir | apply = atualizar"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "2 * * * *"
+permissions:
+  contents: write
+concurrency:
+  group: robo-setti-kommo
+  cancel-in-progress: false
+jobs:
+  sk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir window.SETTI_KOMMO (Setti x Kommo)
+        env:
+          SETTI_KEY: ${{ secrets.SETTI_KEY }}
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          SK_MODE: ${{ github.event.inputs.mode || vars.SK_MODE || 'dump' }}
+          MESES: "1"
+        run: node build/setti_kommo.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.SK_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js comercial.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add comercial.html data/version.json
+          git commit -m "Atualiza SETTI_KOMMO do BI (conciliacao via API, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo ok; exit 0; fi
+            git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou"; exit 1
