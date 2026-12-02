@@ -22,6 +22,16 @@ const r1 = n => Math.round((Number(n) || 0) * 10) / 10;
 const toks = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
 const titulo = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const ALIAS = [{ tem: ['matheus'], nome: 'Matheus Gato' }];
+// Classe da fila (as 5 que o painel usa: aguardando, quente, medio, pos, follow), derivada do funil + etapa.
+function classeFila(funil, etapa) {
+  const f = String(funil || '').toLowerCase();
+  const e = String(etapa || '').toLowerCase();
+  if (/p[oó]s/.test(f)) return 'pos';
+  if (/sem resposta|aguard|sem retorno|nao respon/.test(e)) return 'aguardando';
+  if (/proposta|negocia|fechamento|quente|checkout|carrinho|pagamento|boleto|pix|cart[aã]o/.test(e)) return 'quente';
+  if (/follow|retorno|disparo|recuper|reativa/.test(e) || /recupera/.test(f)) return 'follow';
+  return 'medio';
+}
 function normVend(apiName) {
   const at = new Set(toks(apiName));
   if (at.size === 0) return 'Sem responsável';
@@ -107,7 +117,7 @@ async function main() {
       const horasParado = upd ? r1((agora - upd) / 3600000) : 0;
       const dias = horasParado / 24;
       const price = Number(l.price) || 0;
-      filaRows.push([vend, l.id, p.name, etapa, 0, horasParado, horasParado, price, 'aguardando']);
+      filaRows.push([vend, l.id, p.name, etapa, 0, horasParado, horasParado, price, classeFila(p.name, etapa)]);
       if (!ret[vend]) ret[vend] = { ativos: 0, s3: 0, s6: 0, s15: 0, s25: 0 };
       ret[vend].ativos++;
       if (dias >= 3) ret[vend].s3++;
@@ -116,12 +126,18 @@ async function main() {
       if (dias >= 25) ret[vend].s25++;
     }
   }
-  // FILA = lista ACIONAVEL (nao o backlog morto inteiro): leads com valor, parados entre 1 e 30 dias.
-  // (o backlog completo aparece agregado no RETORNO.) Evita inchar o HTML com dezenas de milhares de linhas.
-  const filaAcionavel = filaRows
-    .filter(r => (Number(r[7]) || 0) > 0 && r[5] >= 24 && r[5] <= 720)
-    .sort((a, b) => b[5] - a[5])
-    .slice(0, 800);
+  // FILA = lista ACIONAVEL (nao o backlog morto inteiro): leads com valor, parados ate 30 dias.
+  // Equilibrada por vendedor (ate 130 por vendedor, os mais parados primeiro) para cada painel ter dados
+  // sem inchar o HTML. O backlog completo aparece agregado no RETORNO.
+  const candidatos = filaRows
+    .filter(r => (Number(r[7]) || 0) > 0 && r[5] >= 1 && r[5] <= 720)
+    .sort((a, b) => b[5] - a[5]);
+  const porVend = {};
+  const filaAcionavel = [];
+  for (const r of candidatos) { const v = r[0]; porVend[v] = (porVend[v] || 0) + 1; if (porVend[v] <= 130) filaAcionavel.push(r); }
+  // distribuicao de classes (conferencia)
+  const distCl = {}; filaAcionavel.forEach(r => distCl[r[8]] = (distCl[r[8]] || 0) + 1);
+  console.log('FILA acionavel classes: ' + JSON.stringify(distCl));
   // fila completa ordenada (para totais)
   filaRows.sort((a, b) => b[5] - a[5]);
   const retRows = Object.entries(ret).map(([v, o]) => [v, o.ativos, o.s3, o.s6, o.s15, o.s25]).sort((a, b) => b[1] - a[1]);
