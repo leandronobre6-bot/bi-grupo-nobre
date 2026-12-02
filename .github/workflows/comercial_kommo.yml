@@ -21,11 +21,11 @@ jobs:
       - name: Reconstruir KF/KV/KO (API Kommo)
         env:
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
-          COMERCIAL_KOMMO_MODE: ${{ github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'dump' }}
+          COMERCIAL_KOMMO_MODE: ${{ github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'apply' }}
           KDIAS: ${{ vars.KDIAS || '45' }}
         run: node build/comercial_kommo.js
       - name: Trava anti-PII e publicar (so no modo apply)
-        if: ${{ (github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'dump') == 'apply' }}
+        if: ${{ (github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'apply') == 'apply' }}
         run: |
           set -e
           node build/check_pii.js data/comercial.json
