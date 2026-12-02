@@ -21,10 +21,10 @@ jobs:
       - name: Reconstruir FILA/RETORNO (API Kommo)
         env:
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
-          OPS_MODE: ${{ github.event.inputs.mode || vars.OPS_MODE || 'dump' }}
+          OPS_MODE: ${{ github.event.inputs.mode || vars.OPS_MODE || 'apply' }}
         run: node build/comercial_ops.js
       - name: Trava anti-PII e publicar (so no modo apply)
-        if: ${{ (github.event.inputs.mode || vars.OPS_MODE || 'dump') == 'apply' }}
+        if: ${{ (github.event.inputs.mode || vars.OPS_MODE || 'apply') == 'apply' }}
         run: |
           set -e
           node build/check_pii.js comercial.html

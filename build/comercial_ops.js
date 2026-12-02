@@ -116,7 +116,13 @@ async function main() {
       if (dias >= 25) ret[vend].s25++;
     }
   }
-  // fila: mostra os mais parados primeiro
+  // FILA = lista ACIONAVEL (nao o backlog morto inteiro): leads com valor, parados entre 1 e 30 dias.
+  // (o backlog completo aparece agregado no RETORNO.) Evita inchar o HTML com dezenas de milhares de linhas.
+  const filaAcionavel = filaRows
+    .filter(r => (Number(r[7]) || 0) > 0 && r[5] >= 24 && r[5] <= 720)
+    .sort((a, b) => b[5] - a[5])
+    .slice(0, 800);
+  // fila completa ordenada (para totais)
   filaRows.sort((a, b) => b[5] - a[5]);
   const retRows = Object.entries(ret).map(([v, o]) => [v, o.ativos, o.s3, o.s6, o.s15, o.s25]).sort((a, b) => b[1] - a[1]);
 
@@ -133,8 +139,8 @@ async function main() {
   const lines = fs.readFileSync(HTML, 'utf8').split('\n');
   const carimbo = new Date(agora - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
   const F = carregaBloco(lines, 'FILA');
-  F.obj.rows = filaRows; F.obj.gerado = carimbo;
-  F.obj.totais = { leads: filaRows.length, parado_7d: paradoMais7, valor: r1(filaRows.reduce((s, r) => s + (Number(r[7]) || 0), 0)) };
+  F.obj.rows = filaAcionavel; F.obj.gerado = carimbo;
+  F.obj.totais = { abertos: filaRows.length, acionaveis: filaAcionavel.length, parado_7d: paradoMais7, valor: r1(filaAcionavel.reduce((s, r) => s + (Number(r[7]) || 0), 0)) };
   lines[F.idx] = 'window.FILA=' + JSON.stringify(F.obj) + ';';
   const R = carregaBloco(lines, 'RETORNO');
   R.obj.rows = retRows; R.obj.gerado = carimbo;
