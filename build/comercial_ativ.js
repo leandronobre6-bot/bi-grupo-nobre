@@ -189,14 +189,15 @@ async function main() {
   A.obj.fonte = 'API Kommo (eventos outgoing/incoming_chat_message)';
   lines[A.idx] = 'window.ATIV=' + JSON.stringify(A.obj) + ';';
   // INDIC: vem das notas INDICACAO_BOT que o Salesbot do Kommo poe no lead quando o cliente
-  // cita indicacao na conversa. So sobrescreve se achou alguma (senao preserva o que houver).
-  if (indRows.length > 0) {
+  // cita indicacao na conversa. Grava SEMPRE (mesmo vazio) para nunca mostrar dado velho.
+  {
     const I = carregaBloco(lines, 'INDIC');
     I.obj.desde = desde; I.obj.rows = indRows; I.obj.gerado = carimbo;
-    I.obj.obs = 'Automatico: robo do Kommo marca o lead quando o cliente cita indicacao na conversa; conta por vendedor. Vendedor tambem pode lancar manual.';
+    I.obj.cols = ['vendedor', 'pedidas', 'conseguidas'];
+    I.obj.obs = 'Automatico (API Kommo): o robozinho do Kommo marca o lead quando o cliente cita indicacao na conversa; conta indicacoes por vendedor desde ' + desde + '. Enquanto o robozinho nao estiver em todas as colunas do funil, so conta as colunas ja cobertas.';
     lines[I.idx] = 'window.INDIC=' + JSON.stringify(I.obj) + ';';
   }
   fs.writeFileSync(HTML, lines.join('\n'));
-  console.log('OK: window.ATIV' + (indRows.length ? ' e INDIC' : '') + ' reescrito. gerado=' + carimbo);
+  console.log('OK: window.ATIV e INDIC reescritos. gerado=' + carimbo + ' | indicacoes=' + indTotal);
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
