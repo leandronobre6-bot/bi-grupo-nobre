@@ -21,12 +21,12 @@ jobs:
       - name: Reconstruir window.NOVOS (alunos novos, Setti)
         env:
           SETTI_KEY: ${{ secrets.SETTI_KEY }}
-          # No disparo manual vale a opcao escolhida; no automatico vale a variavel NOVOS_MODE (padrao dump ate validarmos).
-          NOVOS_MODE: ${{ github.event.inputs.mode || vars.NOVOS_MODE || 'dump' }}
+          # No disparo manual vale a opcao escolhida; no automatico vale a variavel NOVOS_MODE (padrao apply; validado em dump).
+          NOVOS_MODE: ${{ github.event.inputs.mode || vars.NOVOS_MODE || 'apply' }}
           DESDE_YM: "2022-01"
         run: node build/novos.js
       - name: Trava anti-PII e publicar (so no modo apply)
-        if: ${{ (github.event.inputs.mode || vars.NOVOS_MODE || 'dump') == 'apply' }}
+        if: ${{ (github.event.inputs.mode || vars.NOVOS_MODE || 'apply') == 'apply' }}
         run: |
           set -e
           # Trava obrigatoria: se achar nome/telefone/CPF/e-mail de cliente, NAO publica.
