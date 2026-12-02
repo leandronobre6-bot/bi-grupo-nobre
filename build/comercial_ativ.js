@@ -68,6 +68,21 @@ async function main() {
     }
     return;
   }
+  if (MODE === 'chatprobe') {
+    // sondagem: o que o token alcanca da API de Chats (amojo) do Kommo
+    async function probe(p) { try { const r = await fetch(KOMMO + p, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' } }); const t = await r.text(); return r.status + ' ' + t.slice(0, 300); } catch (e) { return 'ERRO ' + (e && e.message); } }
+    console.log('account amojo_id: ' + await probe('/api/v4/account?with=amojo_id,amojo_rights,user_groups'));
+    console.log('talks: ' + await probe('/api/v4/talks?limit=2'));
+    // 1 talk_id de um evento recente para testar leitura de mensagens
+    const j = await kget(`/api/v4/events?filter[type]=incoming_chat_message&filter[created_at][from]=${from}&page=1&limit=1`);
+    const ev = (j._embedded && j._embedded.events || [])[0];
+    const talkId = ev && ev.value_after && ev.value_after[0] && ev.value_after[0].message && ev.value_after[0].message.talk_id;
+    const leadId = ev && ev.entity_id;
+    console.log('talk_id amostra=' + talkId + ' lead=' + leadId);
+    if (talkId) console.log('talk: ' + await probe('/api/v4/talks/' + talkId));
+    if (leadId) console.log('chats do lead: ' + await probe('/api/v4/leads/' + leadId + '/chats'));
+    return;
+  }
   const users = await usuarios();
 
   // puxa eventos de mensagem (entra e sai) na janela
