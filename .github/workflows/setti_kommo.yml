@@ -22,11 +22,11 @@ jobs:
         env:
           SETTI_KEY: ${{ secrets.SETTI_KEY }}
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
-          SK_MODE: ${{ github.event.inputs.mode || vars.SK_MODE || 'dump' }}
+          SK_MODE: ${{ github.event.inputs.mode || vars.SK_MODE || 'apply' }}
           MESES: "1"
         run: node build/setti_kommo.js
       - name: Trava anti-PII e publicar (so no modo apply)
-        if: ${{ (github.event.inputs.mode || vars.SK_MODE || 'dump') == 'apply' }}
+        if: ${{ (github.event.inputs.mode || vars.SK_MODE || 'apply') == 'apply' }}
         run: |
           set -e
           node build/check_pii.js comercial.html
