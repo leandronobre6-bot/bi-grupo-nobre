@@ -767,7 +767,7 @@ function vGeral(P,box){
   // 12 — LTV Médio
   {const base=CLIENTES_ATE(P.corte);const ltv=base.length?base.reduce((s,r)=>s+r[3],0)/base.length:0;k.appendChild(kpi('LTV Médio',brl(ltv),`por aluno, ${nf.format(base.length)} alunos desde 2024`))}
   // 13 — CAC Geral
-  {const inv=investimento(P.a,P.corte);const novos=CL.rows.filter(r=>r[0]>=P.a&&r[0]<=P.corte).length;k.appendChild(kpi('CAC Geral',novos&&inv?brl2(inv/novos):'–',inv?`${brl(inv)} investidos ÷ ${nf.format(novos)} alunos novos`:'sem investimento registrado no período'))}
+  {const inv=investimento(P.a,P.corte);const novos=NOV.rows.filter(r=>r[0]>=P.a&&r[0]<=P.corte).length;k.appendChild(kpi('CAC Geral',novos&&inv?brl2(inv/novos):'–',inv?`${brl(inv)} investidos ÷ ${nf.format(novos)} alunos novos`:'sem investimento registrado no período'))}
   // 14 — Custo Gerenciador de Anúncios (novo): gasto no Meta
   k.appendChild(kpi('Custo Gerenciador de Anúncios',brl(ga),varTxt(ga,gaP,ref)+' · gasto no Meta/Gerenciador de Anúncios (meses do período)'));
   // 15 — Custo API Oficial (novo): cobranças pagas da API oficial do WhatsApp
@@ -1024,6 +1024,7 @@ function vMetas(P,box){
 // ---------- dados novos: funil do Kommo, clientes, marketing, atividades ----------
 const KF=window.KFUNIL||{funil:[],perdas:[],ciclo:[],velocidade:[],parados:[],icp:[],origem:[],horario:[]};
 const CL=window.CLIENTES||{rows:[],especialidades:[]};
+ const NOV=(window.NOVOS&&Array.isArray(window.NOVOS.rows)&&window.NOVOS.rows.length)?window.NOVOS:CL;
 const MK=window.MKT||{ads_mes:[],whatsapp_pago:[]};
 const ATV=window.ATIV||null;
 const USD=5.4; // câmbio estimado para converter cobranças em dólar da API oficial
@@ -1158,7 +1159,7 @@ function vMarketing(P,box){
   const orr=KF.origem.filter(r=>mOver(r[0],P.a,P.corte)&&kFun(r[1]));
   const leads=orr.filter(r=>r[2]!=='Integrações e importação').reduce((s,r)=>s+r[4],0);
   const setti=soma(filtra(P.a,P.corte,{vend:''}));
-  const novos=CL.rows.filter(r=>r[0]>=P.a&&r[0]<=P.corte).length;
+  const novos=NOV.rows.filter(r=>r[0]>=P.a&&r[0]<=P.corte).length;
   const k=el('div',{class:'kpis'});
   k.appendChild(kpi('Investimento',brl(inv),`Meta Ads ${brl(ads)} + API oficial do WhatsApp ${brl(wa)}`,{hero:1}));
   k.appendChild(kpi('Custo por lead',leads?brl2(inv/leads):'–',`${nf.format(leads)} leads de canais (sem importações)`));

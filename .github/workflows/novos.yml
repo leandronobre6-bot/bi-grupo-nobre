@@ -1,0 +1,45 @@
+name: Robo alunos novos BI (Setti)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir (nao altera o BI) | apply = atualizar o BI"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "47 * * * *"   # de hora em hora (minuto 47, longe do vendas :37 e do kommo :07)
+permissions:
+  contents: write
+concurrency:
+  group: robo-novos
+  cancel-in-progress: false
+jobs:
+  novos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir window.NOVOS (alunos novos, Setti)
+        env:
+          SETTI_KEY: ${{ secrets.SETTI_KEY }}
+          # No disparo manual vale a opcao escolhida; no automatico vale a variavel NOVOS_MODE (padrao dump ate validarmos).
+          NOVOS_MODE: ${{ github.event.inputs.mode || vars.NOVOS_MODE || 'dump' }}
+          DESDE_YM: "2022-01"
+        run: node build/novos.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.NOVOS_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          # Trava obrigatoria: se achar nome/telefone/CPF/e-mail de cliente, NAO publica.
+          node build/check_pii.js comercial.html
+          # Sobe a versao para a pagina do BI recarregar sozinha.
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add comercial.html data/version.json
+          git commit -m "Atualiza alunos novos do BI (window.NOVOS via API Setti, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          # Push com rebase em caso de corrida com outra rodada (so mexemos na linha window.NOVOS).
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou apos retries"; exit 1
