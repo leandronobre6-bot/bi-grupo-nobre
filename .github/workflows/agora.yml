@@ -1,0 +1,40 @@
+name: Robo AGORA (foto do funil, Kommo)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = conferir | apply = atualizar"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "57 * * * *"
+permissions:
+  contents: write
+concurrency:
+  group: robo-agora
+  cancel-in-progress: false
+jobs:
+  agora:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir window.AGORA (Kommo)
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          AGORA_MODE: ${{ github.event.inputs.mode || vars.AGORA_MODE || 'dump' }}
+        run: node build/agora.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.AGORA_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js comercial.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add comercial.html data/version.json
+          git commit -m "Atualiza AGORA do BI (foto do funil via API Kommo, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou"; exit 1
