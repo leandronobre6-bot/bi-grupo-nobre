@@ -24,6 +24,9 @@ function vendNome(vnRaw) {
   const vn = String(vnRaw || '').toUpperCase();
   if (vn.includes('SECRETARIA')) return null; // fora
   if (vn.includes('JULIO') || vn.includes('LEANDRO NOBRE')) return 'Grupo Nobre';
+  // reduz o nome completo do Setti ao padrao do BI: primeiro + ultimo nome
+  const ts = String(vnRaw || '').trim().split(/\s+/).filter(Boolean);
+  if (ts.length >= 2) return titulo(ts[0] + ' ' + ts[ts.length - 1]);
   return titulo(vnRaw || '') || 'Sem vendedor';
 }
 function isoData(s) {
