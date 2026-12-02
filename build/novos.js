@@ -26,29 +26,33 @@ const ESPECIALIDADES = ['Combos e bônus', 'Cuidados paliativos', 'Estética', '
   'Gestão e liderança', 'Neonatal e pediatria', 'Oncologia e hematologia', 'Outros', 'PICC e acessos vasculares',
   'Perícia e forense', 'Saúde da mulher e obstetrícia', 'Saúde do trabalhador', 'Saúde pública',
   'Sutura e procedimentos', 'Taxas e serviços', 'Terapia intensiva e cardiologia', 'USG e POCUS', 'Urgência e emergência'];
-// palavras-chave por indice de categoria (a primeira categoria cujo padrao casar ganha o bit; pode casar varias)
+// palavras-chave por indice de categoria (texto do curso e normalizado sem acento antes de casar; pode casar varias)
+const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const KW = [
-  [0, /combo|b[oô]nus|black friday|natal premiad|esquenta|kit |10 habilita/i],
-  [14, /agendamento|aula particular|depend[eê]ncia|est[aá]gio|fora do prazo|mais prazo|dentro do prazo|forma[cç][aã]o de (turmas|grupos)|forma[cç][aã]o grupos|2[aª] via|reagendament|taxa/i],
-  [16, /ultrassonografia|ultrassom|\busg\b|pocus/i],
-  [9, /per[ií]cia|forense|toxicolog/i],
-  [2, /est[eé]tica|cosmetolog|envelhecimento cut[aâ]neo|harmoniza|aromaterapia/i],
-  [3, /ferida|les[aã]o|les[oõ]es|curativo|estomaterapia|estomiz|ostom|[uú]lcera|p[eé] diab[eé]tico|cicatriz|cobertura|pele|desbridament|laser|press[aã]o|v[aá]cuo|incontin[eê]ncia/i],
-  [8, /\bpicc\b|acesso venoso|acesso vascular|acessos vascular|vascular|pun[cç][aã]o|cateter|port.?a.?cath|intra[oó]sse|linha m[eé]dia|midline|hipoderm[oó]clise|jugular|terapia infusional|umbilical|avp /i],
-  [10, /obstetr|\bdiu\b|implanon|gestante|\bparto|partograma|cardiotocografia|perineal|aleitamento|sa[uú]de da mulher|classifica[cç][aã]o de risco em obst/i],
-  [5, /neonatal|pedi[aá]tric|pediatria|rec[eé]m.?nascid|prematuro|oncopediatria/i],
-  [6, /oncolog|hemato|c[aâ]ncer|quimioterap|radioterap/i],
-  [15, /\buti\b|terapia intensiva|intensivista|cardiolog|\bcardio|ecmo|ventila[cç][aã]o mec[aâ]nica|hemodin[aâ]mica|eletrocardiograma|\becg\b|gasometria|choque|paciente cr[ií]tico|paciente grave|drogas vasoativas|hemoterapia|di[aá]lise|coagulograma|interpreta[cç][aã]o de exames/i],
-  [17, /urg[eê]ncia|emerg[eê]ncia|trauma|pr[eé].?hospitalar|suporte (avan[cç]ado|b[aá]sico) de vida|primeiros socorros|triagem|classifica[cç][aã]o de risco(?!.*obst)/i],
-  [13, /sutura|instrumenta[cç][aã]o|prescri[cç][aã]o de medicament/i],
-  [1, /paliativ/i],
-  [11, /trabalhador|ocupacional|ergonomia|e.?social|sa[uú]de e seguran[cç]a do trabalho/i],
-  [12, /sa[uú]de da fam[ií]lia|sa[uú]de p[uú]blica|\bnasf\b|aten[cç][aã]o b[aá]sica|vacin|imuniza|epidemiolog|vigil[aâ]ncia em sa[uú]de|sistemas de sa[uú]de/i],
-  [4, /gest[aã]o|gerenciament|lideran[cç]a|auditoria|compliance|qualidade|negocia[cç][aã]o|log[ií]stica|supply|\bmba\b|administra[cç][aã]o de medicament|educa[cç][aã]o continuada|seguran[cç]a do paciente/i]
+  [0, /combo|bonus|black friday|natal premiad|esquenta|kit |10 habilita/],
+  [14, /agendamento|aula particular|dependencia|estagio|fora do prazo|mais prazo|dentro do prazo|formacao de (turmas|grupos)|formacao grupos|2a via|reagendament|taxa|multa|inscricao pos|nobreplay stream/],
+  [16, /\bpocus\b|ultrassonografia|ultrassom|usg beira leito|\busg\b/],
+  [9, /pericia|forense|toxicolog/],
+  [2, /estetica|cosmetolog|envelhecimento cutaneo|harmoniza|aromaterapia/],
+  [3, /ferida|lesao|lesoes|curativo|estomatera|estomiz|ostom|ulcera|pe diabetico|cicatriz|cobertura|\bpele\b|desbridament|laser|pressao|vacuo|incontinencia/],
+  [8, /\bpicc\b|acesso venoso|acessos? vascular|puncao|cateter(?!ismo card)|port.?a.?cath|intraosse|linha media|midline|hipodermoclise|jugular|terapia infusional|umbilical|\bavp\b/],
+  [10, /obstetr|\bdiu\b|implanon|gestante|\bparto|partograma|cardiotocografia|perineal|aleitamento|saude da mulher|classificacao de risco em obst/],
+  [5, /neonatal|pediatric|pediatria|recem.?nascid|prematuro|oncopediatria/],
+  [6, /oncolog|hemato|cancer|quimioterap|radioterap/],
+  [15, /\buti\b|terapia intensiva|intensivista|cardiolog|\bcardio|ecmo|ventilacao mecanica|hemodinamica|eletrocardiograma|\becg\b|gasometria|choque|paciente critico|paciente grave|drogas vasoativas|hemoterapia|dialise|coagulograma|interpretacao de exames|analgesia|sedacao|bloqueio neuromuscular|sondas, drenos/],
+  [17, /urgencia|emergencia|trauma|pre.?hospitalar|suporte (avancado|basico) de vida|primeiros socorros|triagem|classificacao de risco(?!.*obst)|supraglotic|dispositivo intraosseo/],
+  [13, /sutura|instrumentacao|prescricao de medicament/],
+  [1, /paliativ/],
+  [11, /trabalhador|ocupacional|ergonomia|e.?social|do trabalho|no trabalho|seguranca do trabalho|psicodinamica/],
+  [12, /saude da familia|saude publica|\bnasf\b|atencao basica|vacin|imuniza|epidemiolog|vigilancia em saude|sistemas de saude/],
+  [4, /gestao|gerenciament|lideranca|auditoria|compliance|qualidade|negociacao|logistica|supply|\bmba\b|administracao de medicament|educacao continuada|seguranca do paciente/]
 ];
-function bitsCurso(nome) {
+function bitsCurso(nomeRaw) {
+  const nome = semAcento(nomeRaw);
   let b = 0, achou = false;
   for (const [idx, re] of KW) { if (re.test(nome)) { b |= (1 << idx); achou = true; } }
+  // "com USG" num curso de PICC/acesso: conta como PICC, nao como USG (salvo USG obstetrica)
+  if ((b & (1 << 8)) && (b & (1 << 16)) && !/obst/.test(nome)) b &= ~(1 << 16);
   if (!achou) b |= (1 << 7); // Outros
   return b;
 }
@@ -196,4 +200,8 @@ async function main() {
   fs.writeFileSync(HTML, lines.join('\n'));
   console.log('OK: window.NOVOS (' + rowsNovos.length + ') e window.CLIENTES (' + rowsCli.length + ') atualizados. gerado=' + carimbo);
 }
-main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
+if (require.main === module) {
+  main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
+} else {
+  module.exports = { bitsCurso, ESPECIALIDADES };
+}
