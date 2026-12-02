@@ -1,0 +1,41 @@
+name: Robo comercial KF/KV/KO (Kommo)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir (nao altera o BI) | apply = atualizar o BI"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "27 * * * *"   # de hora em hora (minuto 27, longe dos outros robos)
+permissions:
+  contents: write
+concurrency:
+  group: robo-comercial-kommo
+  cancel-in-progress: false
+jobs:
+  comercial-kommo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir KF/KV/KO (API Kommo)
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          COMERCIAL_KOMMO_MODE: ${{ github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'dump' }}
+          KDIAS: ${{ vars.KDIAS || '45' }}
+        run: node build/comercial_kommo.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.COMERCIAL_KOMMO_MODE || 'dump') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js data/comercial.json
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add data/comercial.json data/version.json
+          git commit -m "Atualiza KF/KV/KO do BI (funil/vendedor/origem via API Kommo, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou apos retries"; exit 1
