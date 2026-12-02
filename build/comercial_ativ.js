@@ -72,8 +72,6 @@ async function main() {
 
   // puxa eventos de mensagem (entra e sai) na janela
   const porLead = {}; // leadId -> [{ts,dir,user}]
-  const RE_IND = /indica/i; // indicacao/indicou/indicado/indicacao
-  const indPedidas = {}, indConseguidas = {}; // vendedor -> set de leads
   let totOut = 0, totIn = 0;
   for (const tipo of ['outgoing_chat_message', 'incoming_chat_message']) {
     for (let p = 1; p <= 250; p++) {
@@ -86,12 +84,6 @@ async function main() {
         const dir = tipo === 'outgoing_chat_message' ? 'out' : 'in';
         const user = dir === 'out' ? normVend(users[e.created_by] || '') : null;
         (porLead[lead] = porLead[lead] || []).push({ ts: e.created_at, dir, user });
-        const txt = msgTexto(e);
-        if (RE_IND.test(txt)) { // indicacao mencionada na conversa
-          // atribui ao vendedor responsavel (no out) ou ao ultimo vendedor que falou nesse lead
-          if (dir === 'out' && user && !NAO_VEND.has(user)) (indPedidas[user] = indPedidas[user] || new Set()).add(lead);
-          if (dir === 'in') { /* conseguida: cliente mencionou indicacao -> atribui depois pelo responsavel */ (porLead[lead].ind = true); }
-        }
         if (dir === 'out') totOut++; else totIn++;
       }
       if (evs.length < 250) break;
@@ -127,28 +119,15 @@ async function main() {
       somaGlobal.push(delta); respondidasTot++;
     }
   }
-  // conseguidas: lead onde o cliente mencionou indicacao -> vendedor = quem mais respondeu nesse lead
-  for (const lead of Object.keys(porLead)) {
-    if (!porLead[lead].ind) continue;
-    const cont = {}; porLead[lead].forEach(m => { if (m.dir === 'out' && m.user && !NAO_VEND.has(m.user)) cont[m.user] = (cont[m.user] || 0) + 1; });
-    const v = Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0];
-    if (v) (indConseguidas[v] = indConseguidas[v] || new Set()).add(lead);
-  }
-
   const rows = Object.values(ag).map(a => [a.dia, a.vend, a.enviadas, a.leads.size, a.r15, a.r60, Math.round(a.somaMin), a.nResp, 1]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
   somaGlobal.sort((a, b) => a - b);
   const mediana = somaGlobal.length ? Math.round(somaGlobal[Math.floor(somaGlobal.length / 2)] * 10) / 10 : 0;
   const hora = Array.from({ length: 24 }, (_, h) => [h, horaAg[h] || 0]);
-  const vendedores = [...new Set(rows.map(r => r[1]))];
-  const indRows = vendedores.map(v => [v, (indPedidas[v] ? indPedidas[v].size : 0), (indConseguidas[v] ? indConseguidas[v].size : 0)])
-    .filter(r => r[1] || r[2]).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]));
 
   console.log('ATIV linhas (dia x vendedor): ' + rows.length + ' | mediana resposta=' + mediana + ' min | respondidas=' + respondidasTot);
   console.log('Atividade por vendedor (total enviadas / respondidas):');
   const porV = {}; rows.forEach(r => { porV[r[1]] = porV[r[1]] || { env: 0, resp: 0 }; porV[r[1]].env += r[2]; porV[r[1]].resp += r[7]; });
   Object.keys(porV).sort((a, b) => porV[b].env - porV[a].env).forEach(v => console.log(`  ${v}: enviadas=${porV[v].env} respondidas=${porV[v].resp}`));
-  console.log('INDIC (vendedor -> pedidas / conseguidas):');
-  indRows.forEach(r => console.log(`  ${r[0]}: pedidas=${r[1]} conseguidas=${r[2]}`));
 
   if (rows.length === 0) { console.error('ABORTA: 0 atividade; nao mexer.'); process.exit(1); }
   if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado. Para valer, ATIV_MODE=apply.'); return; }
@@ -159,12 +138,12 @@ async function main() {
   const A = carregaBloco(lines, 'ATIV');
   A.obj.desde = desde; A.obj.ate = ate; A.obj.mediana_min = mediana; A.obj.respondidas = respondidasTot;
   A.obj.vendedor_dia = rows; A.obj.hora = hora; A.obj.gerado = carimbo;
+  A.obj.fonte = 'API Kommo (eventos outgoing/incoming_chat_message)';
   lines[A.idx] = 'window.ATIV=' + JSON.stringify(A.obj) + ';';
-  const I = carregaBloco(lines, 'INDIC');
-  I.obj.desde = desde; I.obj.rows = indRows; I.obj.gerado = carimbo;
-  I.obj.obs = 'Pedidas = vendedor pediu indicacao no chat; Conseguidas = cliente mencionou indicacao na conversa (robo le o chat do Kommo e procura "indica"). Vendedor pode lancar manual tambem.';
-  lines[I.idx] = 'window.INDIC=' + JSON.stringify(I.obj) + ';';
+  // INDIC fica manual (vendedor lanca). O evento do Kommo NAO traz o texto da mensagem,
+  // so o id (value_after=[{message:{id,talk_id}}]), entao nao da pra detectar "indicacao" no chat
+  // por esta API. Por isso NAO sobrescrevemos INDIC.rows aqui (preserva o que foi lancado a mao).
   fs.writeFileSync(HTML, lines.join('\n'));
-  console.log('OK: window.ATIV e window.INDIC reescritos. gerado=' + carimbo);
+  console.log('OK: window.ATIV reescrito (INDIC fica manual, preservado). gerado=' + carimbo);
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });

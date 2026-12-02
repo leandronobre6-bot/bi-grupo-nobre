@@ -21,10 +21,10 @@ jobs:
       - name: Atividade/Indicacoes (API Kommo)
         env:
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
-          ATIV_MODE: ${{ github.event.inputs.mode || vars.ATIV_MODE || 'dump' }}
+          ATIV_MODE: ${{ github.event.inputs.mode || vars.ATIV_MODE || 'apply' }}
         run: node build/comercial_ativ.js
       - name: Publicar (so no modo apply)
-        if: ${{ (github.event.inputs.mode || vars.ATIV_MODE || 'dump') == 'apply' }}
+        if: ${{ (github.event.inputs.mode || vars.ATIV_MODE || 'apply') == 'apply' }}
         run: |
           set -e
           node build/check_pii.js comercial.html
