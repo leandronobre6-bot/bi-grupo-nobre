@@ -22,6 +22,7 @@ jobs:
         env:
           META_TOKEN: ${{ secrets.META_TOKEN_1 }}
           WA_MODE: ${{ github.event.inputs.mode || vars.WA_MODE || 'dump' }}
+          WA_WABAS: ${{ vars.WA_WABAS }}
         run: node build/whatsapp_custo.js
       - name: Trava anti-PII e publicar (so no modo apply)
         if: ${{ (github.event.inputs.mode || vars.WA_MODE || 'dump') == 'apply' }}

@@ -10,7 +10,10 @@ const MODE = (process.env.WA_MODE || 'dump').toLowerCase();
 const TOKEN = process.env.META_TOKEN;
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const HTML = path.join(__dirname, '..', 'comercial.html');
-const WABAS_ENV = (process.env.WA_WABAS || '').split(',').map(s => s.trim()).filter(Boolean);
+// WABAs conhecidas das 2 contas oficiais principais (Nobreplay 92559-1349 e Nobre Educacao 92515-8598),
+// confirmadas no Gerenciador de Negocios. Servem de base caso a descoberta automatica ainda nao propague.
+const WABAS_PADRAO = ['2144414286468905', '2074058869892455'];
+const WABAS_ENV = (process.env.WA_WABAS || WABAS_PADRAO.join(',')).split(',').map(s => s.trim()).filter(Boolean);
 const BUSINESSES = (process.env.WA_BUSINESSES || '2419165905193341,144548844017936').split(',').map(s => s.trim()).filter(Boolean);
 const DESDE_YM = process.env.WA_DESDE || '2026-05';
 
