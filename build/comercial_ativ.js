@@ -68,6 +68,14 @@ async function main() {
     }
     return;
   }
+  if (MODE === 'notesprobe') {
+    // confirma que da pra ler notas de todos os leads (endpoint global) e onde fica o texto
+    async function probe(p) { try { const r = await fetch(KOMMO + p, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' } }); const t = await r.text(); return { s: r.status, body: t.slice(0, 500) }; } catch (e) { return { s: 0, body: 'ERRO ' + (e && e.message) }; } }
+    const g = await probe(`/api/v4/leads/notes?filter[created_at][from]=${from}&page=1&limit=3`);
+    console.log('leads/notes global status=' + g.s);
+    console.log('amostra=' + g.body);
+    return;
+  }
   if (MODE === 'chatprobe') {
     // sondagem: o que o token alcanca da API de Chats (amojo) do Kommo
     async function probe(p) { try { const r = await fetch(KOMMO + p, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' } }); const t = await r.text(); return r.status + ' ' + t.slice(0, 300); } catch (e) { return 'ERRO ' + (e && e.message); } }
