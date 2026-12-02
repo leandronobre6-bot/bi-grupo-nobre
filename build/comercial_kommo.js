@@ -52,6 +52,17 @@ function normVend(apiName) {
   return titulo(apiName);
 }
 
+// Canal de venda (item 5): melhor sinal disponivel. Funil de Disparos = "Disparos"; utm/origem de meta/face/insta = "Meta Ads";
+// origem preenchida = a propria origem; sem nada = "Sem origem".
+function canalDoLead(funil, origem) {
+  const f = String(funil || '').toLowerCase();
+  const o = String(origem || '').toLowerCase();
+  if (/disparo/.test(f)) return 'Disparos';
+  if (/meta|facebook|instagram|\bfb\b|\big\b|\bad\b|ads/.test(o)) return 'Meta Ads';
+  if (origem != null && String(origem).trim() !== '') return String(origem);
+  return 'Sem origem';
+}
+
 async function todosUsuarios() {
   const map = {};
   for (let page = 1; page <= 20; page++) {
@@ -167,10 +178,9 @@ async function main() {
         const vend = normVend(users[l.responsible_user_id] || '');
         kv[vend] = (kv[vend] || 0) + price;
         totGanhos++;
-        // KO: faturamento por origem (valor = price do ganho)
-        const src = origemDoLead(l, cfIds);
-        const key = src == null ? '\u0000null' : String(src);
-        ko[key] = (ko[key] || 0) + price;
+        // KO: faturamento por CANAL (melhor sinal disponivel: funil + utm/origem do lead)
+        const canal = canalDoLead(p.name, origemDoLead(l, cfIds));
+        ko[canal] = (ko[canal] || 0) + price;
       }
     }
   }
@@ -198,11 +208,17 @@ async function main() {
     return;
   }
 
-  // APPLY: substitui KF/KV/KO e SNAP_TS, preserva o resto (PRB, PAINEL, LEADS_CSV, METAS, LEADS_ID)
+  // APPLY: substitui KF/KV/KO e SNAP_TS, preserva o resto (PRB, PAINEL, LEADS_CSV, LEADS_ID).
+  // METAS: se existir data/metas.json no repo, usa (metas autonomas, sem depender do Claude/ArtifactData).
   const j = JSON.parse(fs.readFileSync(DATA, 'utf8'));
   j.KF = KF; j.KV = KV; j.KO = KO; j.SNAP_TS = Date.now();
+  const metasPath = path.join(__dirname, '..', 'data', 'metas.json');
+  if (fs.existsSync(metasPath)) {
+    try { const m = JSON.parse(fs.readFileSync(metasPath, 'utf8')); if (Array.isArray(m) && m.length) { j.METAS = m; console.log('METAS do repo: ' + m.length); } }
+    catch (e) { console.log('AVISO: data/metas.json ilegivel, mantendo METAS atual.'); }
+  }
   fs.writeFileSync(DATA, JSON.stringify(j));
-  console.log('OK: data/comercial.json atualizado (KF/KV/KO via API Kommo).');
+  console.log('OK: data/comercial.json atualizado (KF/KV/KO via API Kommo + METAS do repo).');
 }
 
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
