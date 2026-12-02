@@ -90,24 +90,26 @@ function prioridadeOrigem(nome) {
   if (/utm/.test(n)) return 1;
   return 0;
 }
-async function campoOrigemId() {
+async function camposOrigemIds() {
   const j = await kget('/api/v4/leads/custom_fields?limit=250');
   const cfs = (j._embedded && j._embedded.custom_fields) || [];
   const cands = cfs.filter(c => prioridadeOrigem(c.name) > 0).sort((a, b) => prioridadeOrigem(b.name) - prioridadeOrigem(a.name));
-  console.log('Campos candidatos a origem: ' + JSON.stringify(cands.map(c => c.name)));
-  const hit = cands[0];
-  if (hit) console.log('Campo de origem escolhido: "' + hit.name + '" (id ' + hit.id + ')');
-  else console.log('AVISO: nenhum custom field de origem encontrado; KO sairia vazio.');
-  return hit ? hit.id : null;
+  console.log('Campos candidatos a origem (ordem de prioridade): ' + JSON.stringify(cands.map(c => c.name)));
+  // tenta cada um em ordem; o primeiro nao-vazio de cada lead vale como origem
+  return cands.map(c => c.id);
 }
 
-function origemDoLead(l, cfId) {
-  if (!cfId) return null;
+function origemDoLead(l, cfIds) {
   const vals = (l.custom_fields_values || []);
-  const f = vals.find(v => v.field_id === cfId);
-  if (!f || !f.values || !f.values.length) return null;
-  const v = f.values[0];
-  return (v && (v.value != null ? v.value : v)) || null;
+  for (const id of cfIds) {
+    const f = vals.find(v => v.field_id === id);
+    if (f && f.values && f.values.length) {
+      const v = f.values[0];
+      const val = v && (v.value != null ? v.value : v);
+      if (val != null && String(val).trim() !== '') return String(val);
+    }
+  }
+  return null;
 }
 
 async function leadsDoFunil(pipeId, fromUnix) {
@@ -126,11 +128,19 @@ async function main() {
   console.log('== comercial_kommo (KF/KV/KO) == MODE=' + MODE + ' KDIAS=' + KDIAS);
   const fromUnix = Math.floor((Date.now() - KDIAS * 86400 * 1000) / 1000);
 
+  // inicio do CICLO atual (15 a 14): ganhos contam por data de FECHAMENTO dentro do ciclo, como no BI.
+  const hojeBrt = new Date(Date.now() - 3 * 3600 * 1000);
+  const diaHoje = hojeBrt.getUTCDate();
+  const mRef = diaHoje >= 15 ? hojeBrt.getUTCMonth() : hojeBrt.getUTCMonth() - 1;
+  const cicloIni = new Date(Date.UTC(hojeBrt.getUTCFullYear(), mRef, 15, 3, 0, 0)); // 15 as 00:00 BRT
+  const cicloIniUnix = Math.floor(cicloIni.getTime() / 1000);
+  console.log('Ciclo atual (ganhos por fechamento) a partir de: ' + cicloIni.toISOString());
+
   const users = await todosUsuarios();
   console.log('Usuarios do Kommo: ' + Object.keys(users).length);
   const pipes = await pipelines();
   console.log('Pipelines: ' + Object.values(pipes).map(p => p.name).join(', '));
-  const cfId = await campoOrigemId();
+  const cfIds = await camposOrigemIds();
 
   // agregadores
   const kf = {};   // chave pipeline||status_id -> {pipeline_name, stage_name, lead_status_id, lead_price}
@@ -151,15 +161,14 @@ async function main() {
       if (!kf[kk]) kf[kk] = { pipeline_name: p.name, stage_name: p.statuses[l.status_id] || ('status ' + sid), lead_status_id: sid, lead_price: 0 };
       kf[kk].lead_price += price;
       if (!venda) continue; // KV/KO so dos funis de venda
-      // KV: ganhos por vendedor
-      if (l.status_id === WON) {
+      // ganho conta so se FECHADO dentro do ciclo atual (como o BI)
+      const fechado = Number(l.closed_at || 0);
+      if (l.status_id === WON && fechado >= cicloIniUnix) {
         const vend = normVend(users[l.responsible_user_id] || '');
         kv[vend] = (kv[vend] || 0) + price;
         totGanhos++;
-      }
-      // KO: origem dos leads GANHOS = faturamento por origem (valor = price do ganho)
-      if (l.status_id === WON) {
-        const src = origemDoLead(l, cfId);
+        // KO: faturamento por origem (valor = price do ganho)
+        const src = origemDoLead(l, cfIds);
         const key = src == null ? '\u0000null' : String(src);
         ko[key] = (ko[key] || 0) + price;
       }
