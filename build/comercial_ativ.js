@@ -1,7 +1,8 @@
-// build/comercial_ativ.js - Reconstrói window.ATIV (atividade/tempo de resposta) e window.INDIC (indicações)
-// do comercial.html pela API do Kommo (events + notes). Roda no GitHub Actions, de hora em hora, sem Claude.
+// build/comercial_ativ.js - Reconstrói window.ATIV (atividade/tempo de resposta por vendedor/dia) e
+// window.INDIC (indicacoes: pedidas/conseguidas) do comercial.html pela API de EVENTS do Kommo
+// (outgoing_chat_message / incoming_chat_message). Roda no GitHub Actions, de hora em hora, sem Claude.
 // MODO (env ATIV_MODE): "dump" (PADRAO: so mostra) | "apply" (reescreve os blocos).
-// Segredo: KOMMO_TOKEN. REPO PUBLICO: so numeros e nomes de vendedor; NUNCA texto/telefone de cliente.
+// Segredo: KOMMO_TOKEN. REPO PUBLICO: so numeros e nomes de vendedor; NUNCA texto/telefone de cliente no bloco.
 
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +10,7 @@ const MODE = (process.env.ATIV_MODE || 'dump').toLowerCase();
 const TOKEN = process.env.KOMMO_TOKEN;
 const KOMMO = 'https://gruponobre.kommo.com';
 const HTML = path.join(__dirname, '..', 'comercial.html');
-const DIAS = Number(process.env.ATIV_DIAS || 30);
+const DIAS = Number(process.env.ATIV_DIAS || 45);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const toks = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
@@ -22,6 +23,7 @@ function normVend(apiName) {
   for (const a of ALIAS) if (a.tem.every(t => at.has(t))) return a.nome;
   return titulo(apiName);
 }
+const NAO_VEND = new Set(['Sem responsável']);
 async function kget(pathq) {
   let lastErr;
   for (let t = 1; t <= 5; t++) {
@@ -40,36 +42,118 @@ async function usuarios() {
   for (let p = 1; p <= 20; p++) { const j = await kget(`/api/v4/users?page=${p}&limit=250`); const us = (j._embedded && j._embedded.users) || []; for (const u of us) map[u.id] = u.name; if (us.length < 250) break; }
   return map;
 }
+const diaBRT = tsSec => new Date(tsSec * 1000 - 3 * 3600 * 1000).toISOString().slice(0, 10);
+const horaBRT = tsSec => new Date(tsSec * 1000 - 3 * 3600 * 1000).getUTCHours();
+const msgTexto = ev => { try { const m = ev.value_after && ev.value_after[0] && ev.value_after[0].message; return m ? String(m.text || '') : ''; } catch (e) { return ''; } };
+
+function carregaBloco(lines, nome) {
+  const idx = lines.findIndex(l => l.indexOf('window.' + nome + '=') === 0);
+  if (idx < 0) throw new Error('nao achei window.' + nome);
+  const obj = JSON.parse(lines[idx].replace(new RegExp('^window\\.' + nome + '='), '').replace(/;\s*$/, ''));
+  return { idx, obj };
+}
 
 async function main() {
   if (!TOKEN) throw new Error('Falta segredo KOMMO_TOKEN');
-  console.log('== comercial_ativ (DESCOBERTA events/notes) == MODE=' + MODE + ' DIAS=' + DIAS);
+  console.log('== comercial_ativ (ATIV/INDIC) == MODE=' + MODE + ' DIAS=' + DIAS);
   const from = Math.floor((Date.now() - DIAS * 86400 * 1000) / 1000);
   const users = await usuarios();
-  console.log('Usuarios: ' + Object.keys(users).length);
 
-  // 1) DESCOBERTA: tipos de evento disponiveis na conta (para montar atividade/tempo de resposta)
-  const tipos = {};
-  let sampleEvent = null, totalEv = 0;
-  for (let p = 1; p <= 6; p++) {
-    const j = await kget(`/api/v4/events?filter[created_at][from]=${from}&page=${p}&limit=100`);
-    const evs = (j._embedded && j._embedded.events) || [];
-    for (const e of evs) { tipos[e.type] = (tipos[e.type] || 0) + 1; if (!sampleEvent && /message/i.test(e.type || '')) sampleEvent = e; totalEv++; }
-    if (evs.length < 100) break;
+  // puxa eventos de mensagem (entra e sai) na janela
+  const porLead = {}; // leadId -> [{ts,dir,user}]
+  const RE_IND = /indica/i; // indicacao/indicou/indicado/indicacao
+  const indPedidas = {}, indConseguidas = {}; // vendedor -> set de leads
+  let totOut = 0, totIn = 0;
+  for (const tipo of ['outgoing_chat_message', 'incoming_chat_message']) {
+    for (let p = 1; p <= 250; p++) {
+      let j;
+      try { j = await kget(`/api/v4/events?filter[type]=${tipo}&filter[created_at][from]=${from}&page=${p}&limit=250`); }
+      catch (e) { console.log('  ' + tipo + ' parou na pag ' + p + ' (' + (e && e.message) + ')'); break; }
+      const evs = (j._embedded && j._embedded.events) || [];
+      for (const e of evs) {
+        const lead = e.entity_id; if (e.entity_type !== 'lead' || !lead) continue;
+        const dir = tipo === 'outgoing_chat_message' ? 'out' : 'in';
+        const user = dir === 'out' ? normVend(users[e.created_by] || '') : null;
+        (porLead[lead] = porLead[lead] || []).push({ ts: e.created_at, dir, user });
+        const txt = msgTexto(e);
+        if (RE_IND.test(txt)) { // indicacao mencionada na conversa
+          // atribui ao vendedor responsavel (no out) ou ao ultimo vendedor que falou nesse lead
+          if (dir === 'out' && user && !NAO_VEND.has(user)) (indPedidas[user] = indPedidas[user] || new Set()).add(lead);
+          if (dir === 'in') { /* conseguida: cliente mencionou indicacao -> atribui depois pelo responsavel */ (porLead[lead].ind = true); }
+        }
+        if (dir === 'out') totOut++; else totIn++;
+      }
+      if (evs.length < 250) break;
+    }
   }
-  console.log('Eventos amostrados (6 pag): ' + totalEv);
-  console.log('Tipos de evento: ' + JSON.stringify(tipos));
-  if (sampleEvent) console.log('Chaves de um evento de mensagem: ' + JSON.stringify(Object.keys(sampleEvent)) + ' | value_after keys: ' + JSON.stringify(sampleEvent.value_after ? Object.keys(sampleEvent.value_after[0] || {}) : 'n/a'));
+  console.log('Mensagens: saida=' + totOut + ' entrada=' + totIn + ' | leads com conversa=' + Object.keys(porLead).length);
 
-  // 2) DESCOBERTA: notes de um lead recente (para achar "indicacao" no texto)
-  const jl = await kget(`/api/v4/leads?page=1&limit=1&order[created_at]=desc`);
-  const lead0 = jl._embedded && jl._embedded.leads && jl._embedded.leads[0];
-  if (lead0) {
-    const jn = await kget(`/api/v4/leads/${lead0.id}/notes?limit=5`);
-    const notes = (jn._embedded && jn._embedded.notes) || [];
-    console.log('Notes de 1 lead: ' + notes.length + ' | tipos: ' + JSON.stringify([...new Set(notes.map(n => n.note_type))]));
-    if (notes[0]) console.log('note_type/params exemplo: ' + notes[0].note_type + ' / ' + JSON.stringify(Object.keys(notes[0].params || {})));
+  // ATIV por (dia, vendedor): enviadas, conversas, r15, r60, soma_min_cap24h, n_resp
+  const ag = {}; // dia|vend -> {...}
+  const key = (d, v) => d + '|' + v;
+  const bump = (d, v, f, x) => { const k = key(d, v); if (!ag[k]) ag[k] = { dia: d, vend: v, enviadas: 0, leads: new Set(), r15: 0, r60: 0, somaMin: 0, nResp: 0 }; ag[k][f] = f === 'leads' ? ag[k].leads.add(x) : ag[k][f] + x; };
+  const horaAg = {}; // hora -> enviadas
+  let somaGlobal = [], respondidasTot = 0;
+  for (const lead of Object.keys(porLead)) {
+    const msgs = porLead[lead].filter(m => m.ts).sort((a, b) => a.ts - b.ts);
+    // enviadas + conversas + distribuicao por hora
+    for (const m of msgs) if (m.dir === 'out' && m.user && !NAO_VEND.has(m.user)) {
+      const d = diaBRT(m.ts); bump(d, m.user, 'enviadas', 1); bump(d, m.user, 'leads', lead);
+      horaAg[horaBRT(m.ts)] = (horaAg[horaBRT(m.ts)] || 0) + 1;
+    }
+    // tempo de resposta: cada entrada seguida de uma saida (<=24h) conta para o vendedor que respondeu
+    for (let i = 0; i < msgs.length; i++) {
+      if (msgs[i].dir !== 'in') continue;
+      // proxima saida
+      let j = i + 1; while (j < msgs.length && msgs[j].dir !== 'out') j++;
+      if (j >= msgs.length) break;
+      const out = msgs[j]; const delta = (out.ts - msgs[i].ts) / 60; // minutos
+      if (delta < 0 || delta > 24 * 60) continue;
+      const v = out.user; if (!v || NAO_VEND.has(v)) continue;
+      const d = diaBRT(out.ts);
+      bump(d, v, 'r15', delta <= 15 ? 1 : 0); bump(d, v, 'r60', delta <= 60 ? 1 : 0);
+      bump(d, v, 'somaMin', Math.min(delta, 24 * 60)); bump(d, v, 'nResp', 1);
+      somaGlobal.push(delta); respondidasTot++;
+    }
   }
-  console.log('MODO DESCOBERTA: nada alterado. Proximo passo monta ATIV/INDIC com os tipos acima.');
+  // conseguidas: lead onde o cliente mencionou indicacao -> vendedor = quem mais respondeu nesse lead
+  for (const lead of Object.keys(porLead)) {
+    if (!porLead[lead].ind) continue;
+    const cont = {}; porLead[lead].forEach(m => { if (m.dir === 'out' && m.user && !NAO_VEND.has(m.user)) cont[m.user] = (cont[m.user] || 0) + 1; });
+    const v = Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0];
+    if (v) (indConseguidas[v] = indConseguidas[v] || new Set()).add(lead);
+  }
+
+  const rows = Object.values(ag).map(a => [a.dia, a.vend, a.enviadas, a.leads.size, a.r15, a.r60, Math.round(a.somaMin), a.nResp, 1]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+  somaGlobal.sort((a, b) => a - b);
+  const mediana = somaGlobal.length ? Math.round(somaGlobal[Math.floor(somaGlobal.length / 2)] * 10) / 10 : 0;
+  const hora = Array.from({ length: 24 }, (_, h) => [h, horaAg[h] || 0]);
+  const vendedores = [...new Set(rows.map(r => r[1]))];
+  const indRows = vendedores.map(v => [v, (indPedidas[v] ? indPedidas[v].size : 0), (indConseguidas[v] ? indConseguidas[v].size : 0)])
+    .filter(r => r[1] || r[2]).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]));
+
+  console.log('ATIV linhas (dia x vendedor): ' + rows.length + ' | mediana resposta=' + mediana + ' min | respondidas=' + respondidasTot);
+  console.log('Atividade por vendedor (total enviadas / respondidas):');
+  const porV = {}; rows.forEach(r => { porV[r[1]] = porV[r[1]] || { env: 0, resp: 0 }; porV[r[1]].env += r[2]; porV[r[1]].resp += r[7]; });
+  Object.keys(porV).sort((a, b) => porV[b].env - porV[a].env).forEach(v => console.log(`  ${v}: enviadas=${porV[v].env} respondidas=${porV[v].resp}`));
+  console.log('INDIC (vendedor -> pedidas / conseguidas):');
+  indRows.forEach(r => console.log(`  ${r[0]}: pedidas=${r[1]} conseguidas=${r[2]}`));
+
+  if (rows.length === 0) { console.error('ABORTA: 0 atividade; nao mexer.'); process.exit(1); }
+  if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado. Para valer, ATIV_MODE=apply.'); return; }
+
+  const lines = fs.readFileSync(HTML, 'utf8').split('\n');
+  const carimbo = new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
+  const desde = diaBRT(from), ate = diaBRT(Math.floor(Date.now() / 1000));
+  const A = carregaBloco(lines, 'ATIV');
+  A.obj.desde = desde; A.obj.ate = ate; A.obj.mediana_min = mediana; A.obj.respondidas = respondidasTot;
+  A.obj.vendedor_dia = rows; A.obj.hora = hora; A.obj.gerado = carimbo;
+  lines[A.idx] = 'window.ATIV=' + JSON.stringify(A.obj) + ';';
+  const I = carregaBloco(lines, 'INDIC');
+  I.obj.desde = desde; I.obj.rows = indRows; I.obj.gerado = carimbo;
+  I.obj.obs = 'Pedidas = vendedor pediu indicacao no chat; Conseguidas = cliente mencionou indicacao na conversa (robo le o chat do Kommo e procura "indica"). Vendedor pode lancar manual tambem.';
+  lines[I.idx] = 'window.INDIC=' + JSON.stringify(I.obj) + ';';
+  fs.writeFileSync(HTML, lines.join('\n'));
+  console.log('OK: window.ATIV e window.INDIC reescritos. gerado=' + carimbo);
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
