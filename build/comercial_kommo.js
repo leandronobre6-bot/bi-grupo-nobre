@@ -23,6 +23,10 @@ const DATA = path.join(__dirname, '..', 'data', 'comercial.json');
 
 const WON = 142, LOST = 143;
 
+// Funis de VENDA que entram no vendedor (KV) e na origem (KO) - mesmo conjunto do bloco Kommo do BI.
+// (KF - funil - inclui todos os pipelines, como no dado atual.) Casamento por NOME do funil.
+const FUNIS_VENDA = ['Comercial', 'Recuperação', 'Pós Graduação', 'Pós Presencial SP 2027', 'Leandro', 'Comercial Grupo Nobre', 'Comercial Bate Meta'];
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const toks = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
@@ -75,13 +79,24 @@ async function pipelines() {
   return out;
 }
 
-// descobre o campo de ORIGEM do lead (lead_source): custom field cujo nome bate com origem/fonte/source/utm/canal
+// descobre o campo de ORIGEM do lead (lead_source). Prioriza nomes "Origem/Fonte/Canal" e "utm_source"
+// acima de "utm_content" (que vem quase sempre vazio). Loga todos os candidatos pra conferencia.
+function prioridadeOrigem(nome) {
+  const n = String(nome || '').toLowerCase();
+  if (/^origem|^fonte|^canal|lead.?source|origem do lead|fonte do lead/.test(n)) return 5;
+  if (/utm_source/.test(n)) return 4;
+  if (/utm_campaign/.test(n)) return 3;
+  if (/origem|fonte|canal|source/.test(n)) return 2;
+  if (/utm/.test(n)) return 1;
+  return 0;
+}
 async function campoOrigemId() {
   const j = await kget('/api/v4/leads/custom_fields?limit=250');
   const cfs = (j._embedded && j._embedded.custom_fields) || [];
-  const re = /origem|fonte|source|utm|canal/i;
-  const hit = cfs.find(c => re.test(c.name || ''));
-  if (hit) console.log('Campo de origem: "' + hit.name + '" (id ' + hit.id + ')');
+  const cands = cfs.filter(c => prioridadeOrigem(c.name) > 0).sort((a, b) => prioridadeOrigem(b.name) - prioridadeOrigem(a.name));
+  console.log('Campos candidatos a origem: ' + JSON.stringify(cands.map(c => c.name)));
+  const hit = cands[0];
+  if (hit) console.log('Campo de origem escolhido: "' + hit.name + '" (id ' + hit.id + ')');
   else console.log('AVISO: nenhum custom field de origem encontrado; KO sairia vazio.');
   return hit ? hit.id : null;
 }
@@ -124,26 +139,30 @@ async function main() {
   let totLeads = 0, totGanhos = 0;
 
   for (const [pid, p] of Object.entries(pipes)) {
+    const venda = FUNIS_VENDA.includes(p.name); // KV e KO so dos funis de venda; KF de todos
     const leads = await leadsDoFunil(pid, fromUnix);
     totLeads += leads.length;
-    console.log(`Funil ${p.name} (${pid}): ${leads.length} leads`);
+    console.log(`Funil ${p.name} (${pid})${venda ? ' [venda]' : ''}: ${leads.length} leads`);
     for (const l of leads) {
       const price = Number(l.price) || 0;
       const sid = String(l.status_id);
-      // KF: etapa atual
+      // KF: etapa atual (todos os funis)
       const kk = pid + '||' + sid;
       if (!kf[kk]) kf[kk] = { pipeline_name: p.name, stage_name: p.statuses[l.status_id] || ('status ' + sid), lead_status_id: sid, lead_price: 0 };
       kf[kk].lead_price += price;
+      if (!venda) continue; // KV/KO so dos funis de venda
       // KV: ganhos por vendedor
       if (l.status_id === WON) {
         const vend = normVend(users[l.responsible_user_id] || '');
         kv[vend] = (kv[vend] || 0) + price;
         totGanhos++;
       }
-      // KO: origem (todos os leads com origem; valor = price)
-      const src = origemDoLead(l, cfId);
-      const key = src == null ? '\u0000null' : String(src);
-      ko[key] = (ko[key] || 0) + price;
+      // KO: origem dos leads GANHOS = faturamento por origem (valor = price do ganho)
+      if (l.status_id === WON) {
+        const src = origemDoLead(l, cfId);
+        const key = src == null ? '\u0000null' : String(src);
+        ko[key] = (ko[key] || 0) + price;
+      }
     }
   }
 
