@@ -31,10 +31,17 @@ function normVend(apiName) {
 }
 
 async function kget(pathq) {
-  await sleep(140);
-  const r = await fetch(KOMMO + pathq, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' } });
-  if (r.status === 204) return { _s: 204, _embedded: {} };
-  const j = await r.json().catch(() => ({})); j._s = r.status; return j;
+  let lastErr;
+  for (let tent = 1; tent <= 5; tent++) {
+    await sleep(tent === 1 ? 160 : 160 * tent); // backoff
+    try {
+      const r = await fetch(KOMMO + pathq, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' } });
+      if (r.status === 204) return { _s: 204, _embedded: {} };
+      if (r.status === 429) { await sleep(2000); continue; } // rate limit
+      const j = await r.json().catch(() => ({})); j._s = r.status; return j;
+    } catch (e) { lastErr = e; } // fetch failed (rede): tenta de novo
+  }
+  throw lastErr || new Error('kget falhou: ' + pathq);
 }
 async function todosUsuarios() {
   const map = {};
@@ -60,8 +67,10 @@ async function pipelines() {
 // puxa TODOS os leads do funil (sem filtro de data) e filtra abertos no codigo
 async function leadsDoFunil(pipeId) {
   const leads = [];
-  for (let page = 1; page <= 160; page++) {
-    const j = await kget(`/api/v4/leads?filter[pipeline_id][]=${pipeId}&page=${page}&limit=250`);
+  for (let page = 1; page <= 200; page++) {
+    let j;
+    try { j = await kget(`/api/v4/leads?filter[pipeline_id][]=${pipeId}&page=${page}&limit=250`); }
+    catch (e) { console.log(`  funil ${pipeId} parou na pagina ${page} (${e && e.message}); segue com o que ja veio`); break; }
     const ls = (j._embedded && j._embedded.leads) || [];
     for (const l of ls) leads.push(l);
     if (ls.length < 250) break;
