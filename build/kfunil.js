@@ -57,7 +57,7 @@ function carregaBloco(lines, nome) {
 function nivelEtapa(nome) {
   const e = sa(nome);
   if (/link|inscri|pagamento|\bpg\b|checkout|boleto|pix|cartao|carrinho/.test(e)) return 3;
-  if (/proposta|negocia|contato|fechamento|quente/.test(e)) return 2;
+  if (/proposta|negocia|objec|contato|fechamento|quente/.test(e)) return 2;
   if (/data e local|\bmql\b|qualific|agendad|data|local/.test(e)) return 1;
   return 0; // Lead / novo / sem resposta / etc
 }
