@@ -52,15 +52,18 @@ function normVend(apiName) {
   return titulo(apiName);
 }
 
-// Canal de venda (item 5): melhor sinal disponivel. Funil de Disparos = "Disparos"; utm/origem de meta/face/insta = "Meta Ads";
-// origem preenchida = a propria origem; sem nada = "Sem origem".
+// Canal de entrada do lead (item 5), nos 3 canais que o CEO confirmou: campanha paga (Meta Ads),
+// organica (redes sociais) e disparo (API oficial). Melhor sinal disponivel: funil + utm/origem.
+// Disparos entram pelo funil Disparos; paga x organica depende do utm (quase sempre vazio nos ganhos),
+// entao o que nao tiver sinal fica "Nao identificado" (honesto, nao chuta).
 function canalDoLead(funil, origem) {
   const f = String(funil || '').toLowerCase();
   const o = String(origem || '').toLowerCase();
-  if (/disparo/.test(f)) return 'Disparos';
-  if (/meta|facebook|instagram|\bfb\b|\big\b|\bad\b|ads/.test(o)) return 'Meta Ads';
-  if (origem != null && String(origem).trim() !== '') return String(origem);
-  return 'Sem origem';
+  if (/disparo/.test(f)) return 'Disparo (API oficial)';
+  if (/meta|facebook|\bfb\b|\bad\b|ads|campaign|cpc|paid|pago|instagram.?ad/.test(o)) return 'Campanha paga (Meta Ads)';
+  if (/organic|org[aâ]nic|bio|instagram|\big\b|reels|story|perfil|redes/.test(o)) return 'Orgânica (redes)';
+  if (origem != null && String(origem).trim() !== '') return 'Outros: ' + String(origem);
+  return 'Não identificado';
 }
 
 async function todosUsuarios() {
