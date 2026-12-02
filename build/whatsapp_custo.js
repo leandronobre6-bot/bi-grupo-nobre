@@ -90,9 +90,13 @@ async function main() {
   const porMes = {}; // YYYY-MM -> custo USD somado das contas
   let okContas = 0;
   for (const waba of WABAS) {
-    const campos = `conversation_analytics.start(${start}).end(${end}).granularity(MONTHLY).phone_numbers([]).metric_types(["COST","CONVERSATION"]).dimensions(["CONVERSATION_CATEGORY"])`;
+    const campos = `conversation_analytics.start(${start}).end(${end}).granularity(MONTHLY).metric_types(["COST","CONVERSATION"])`;
     const { status, j } = await graph(`/${waba}?fields=${encodeURIComponent(campos)}`);
-    if (j.error) { console.log(`WABA ${waba}: ERRO ${j.error.code} ${j.error.message} (type=${j.error.type})`); continue; }
+    if (j.error) {
+      const e = j.error;
+      console.log(`WABA ${waba}: ERRO ${e.code}/${e.error_subcode || '-'} ${e.message} | ${e.error_user_title || ''} ${e.error_user_msg || ''} (type=${e.type})`);
+      continue;
+    }
     const ca = j.conversation_analytics;
     const pontos = (ca && ca.data && ca.data[0] && ca.data[0].data_points) || [];
     if (!pontos.length) { console.log(`WABA ${waba}: status ${status}, 0 pontos. resposta=` + JSON.stringify(j).slice(0, 300)); continue; }
