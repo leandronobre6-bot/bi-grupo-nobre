@@ -745,7 +745,7 @@ function render(){
   C.appendChild(el(`<div class="periodo"><h2>${esc(aba)}</h2><p>${r.de===r.ate?fDia(r.de):fDia(r.de)+' a '+fDia(r.ate)} · ${nf.format(n)} ${n===1?'dia':'dias'} · comparado com ${fDia(a.de)} a ${fDia(a.ate)}</p></div>`));
   ABAS[aba](r,a);
 }
-$('#atualizado').textContent='Atualizado em '+B.atualizado.replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1');
+(function(){var at=$('#atualizado');var txt='Atualizado em '+B.atualizado.replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1');var m=/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(B.atualizado);var dias=m?Math.floor((Date.now()-new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime())/864e5):0;if(dias>=2){at.textContent=txt+' · dados parados ha '+dias+' dias';at.style.cssText='background:#C8102E;color:#fff;padding:3px 10px;border-radius:999px;font-weight:700';at.title='O bloco geral nao atualiza desde essa data. As abas ao vivo (Principia, Setti, Meta, redes) seguem atuais. Conferir o robo/computador que gera estes numeros.';}else{at.textContent=txt;}})();
 const hh=()=>document.documentElement.style.setProperty('--hh',$('#topo').offsetHeight+'px');hh();addEventListener('resize',hh);
 render();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
