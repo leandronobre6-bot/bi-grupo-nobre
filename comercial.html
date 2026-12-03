@@ -738,8 +738,8 @@ function vGeral(P,box){
   const la=adsLeads(msC),laP=adsLeads(msP),ga=adsGasto(msC),gaP=adsGasto(msP);
   const wd=(M.wa_dia||[]).filter(x=>x[0]>=P.a&&x[0]<=P.corte),wdP=(M.wa_dia||[]).filter(x=>x[0]>=P.pa&&x[0]<=P.pb);
   const en=wd.reduce((s,x)=>s+x[1],0),et=wd.reduce((s,x)=>s+x[2],0),enP=wdP.reduce((s,x)=>s+x[1],0);
-  const waCusto=(a,b)=>(M.wa_pag||[]).filter(x=>x[0]>=a&&x[0]<=b).reduce((s,x)=>s+(x[2]==='USD'?(+x[3]||0)*USD:(+x[3]||0)),0);
-  const apiC=waCusto(P.a,P.corte),apiP=waCusto(P.pa,P.pb),apiN=(M.wa_pag||[]).filter(x=>x[0]>=P.a&&x[0]<=P.corte).length;
+  const waMes=ms=>(M.whatsapp_pago||[]).filter(x=>ms.has(x[0])).reduce((s,x)=>s+(x[1]==='USD'?(+x[2]||0)*USD:(+x[2]||0)),0);
+  const apiC=waMes(msC),apiP=waMes(msP),apiN=(M.whatsapp_pago||[]).filter(x=>msC.has(x[0])).length;
   const lc=leadsRange(P.a,P.corte),lp=leadsRange(P.pa,P.pb);
   const pr=principiaAprov(P.a,P.corte),prP=principiaAprov(P.pa,P.pb);
   // 1 — Faturamento Comercial Extensão (hero, líquido dos vendedores, sem pós)
@@ -772,8 +772,8 @@ function vGeral(P,box){
   // 14 — Custo Gerenciador de Anúncios (novo): gasto no Meta
   k.appendChild(kpi('Custo Gerenciador de Anúncios',brl(ga),varTxt(ga,gaP,ref)+' · gasto no Meta/Gerenciador de Anúncios (meses do período)'));
   // 15 — Custo API Oficial (novo): cobranças pagas da API oficial do WhatsApp
-  if(apiN)k.appendChild(kpi('Custo API Oficial',brl(apiC),varTxt(apiC,apiP,ref)+` · cobranças pagas no Meta pela API oficial · ${nf.format(apiN)} cobranças (dólar a R$ ${USD})`));
-  else k.appendChild(kpi('Custo API Oficial','fonte de custo não conectada',`sem cobranças registradas neste período${M.wa_pag&&M.wa_pag[0]?' · há custo a partir de '+fD(M.wa_pag[0][0]):''} · mensagens enviadas ficam em Leads Disparos API`));
+  if(apiN)k.appendChild(kpi('Custo API Oficial',brl(apiC),varTxt(apiC,apiP,ref)+` · custo real pago no Meta pela API oficial, todos os números nos 2 portfólios · leitura 3x por semana (dólar a R$ ${USD})`));
+  else k.appendChild(kpi('Custo API Oficial','fonte de custo não conectada',`sem custo registrado neste período${M.whatsapp_pago&&M.whatsapp_pago[0]?' · há custo a partir de '+fD(M.whatsapp_pago[0][0]+'-01'):''} · mensagens enviadas ficam em Leads Disparos API`));
   // 16 — Faturamento Principia (novo): aprovado (efetivado) ao vivo pelo webhook
   if(pr)k.appendChild(kpi('Faturamento Principia',brl(pr.val),(P.pa>='2026-11-06'&&prP?varTxt(pr.val,prP.val,ref):'<span class="up">ao vivo</span>')+` · aprovado (efetivado) na Principia · ${nf.format(pr.q)} vendas${P.a<'2026-11-06'?' · parcial, webhook desde 06/11/2026':''}`));
   else k.appendChild(kpi('Faturamento Principia','conectando…',`aprovado (efetivado) no período, ao vivo · conecte o Google Drive na aba Principia para carregar`));
@@ -1180,15 +1180,16 @@ function vMarketing(P,box){
   requestAnimationFrame(()=>{const ms=[];for(let m='2026-01';m<=HOJE.slice(0,7);m=addM(m,1))ms.push(m);
     const a=ms.map(m=>(MK.ads_mes.find(r=>r[0]===m)||[])[1]||0),w=ms.map(m=>MK.whatsapp_pago.filter(r=>r[0]===m).reduce((s,r)=>s+(r[1]==='USD'?r[2]*USD:r[2]),0));
     barras(c1,ms.map(m=>MES[+m.slice(5)-1]),[{nome:'Meta Ads',vals:a,cor:'--s1'},{nome:'API WhatsApp',vals:w,cor:'--s3'}],brl,{stack:1})});
-  if(MK.wa_pag){const brlv=r=>r[2]==='USD'?r[3]*USD:r[3];const pg=MK.wa_pag;const per=pg.filter(r=>r[0]>=P.a&&r[0]<=P.corte);
-    const cs=new Map();pg.forEach(r=>{const o=cs.get(r[1])||{c:r[1],moeda:r[2],tot:0,orig:0,per:0,n:0,de:r[0],ate:r[0]};o.tot+=brlv(r);o.orig+=r[3];o.n++;if(r[0]<o.de)o.de=r[0];if(r[0]>o.ate)o.ate=r[0];if(r[0]>=P.a&&r[0]<=P.corte)o.per+=brlv(r);cs.set(r[1],o)});
-    const lst=[...cs.values()].sort((a,b)=>{const na=parseInt(a.c.replace(/\D/g,''))||99,nb=parseInt(b.c.replace(/\D/g,''))||99;return na-nb});
-    const tot=lst.reduce((x,o)=>x+o.tot,0),tp=per.reduce((x,r)=>x+brlv(r),0),de=pg.reduce((m,r)=>r[0]<m?r[0]:m,'9');
-    const kk=el('div',{class:'kpis'});kk.appendChild(kpi('Gasto com a API oficial no período',brl(tp),`${nf.format(per.length)} cobranças pagas`,{hero:1}));
-    kk.appendChild(kpi('Total desde '+fD(de),brl(tot),`${nf.format(pg.length)} cobranças em ${lst.length} contas`));
+  if(MK.whatsapp_pago&&MK.whatsapp_pago.length){const wv=r=>r[1]==='USD'?r[2]*USD:r[2];const wp=MK.whatsapp_pago;
+    const perMs=[];for(let m=P.a.slice(0,7);m<=P.corte.slice(0,7);m=addM(m,1))perMs.push(m);
+    const tp=wp.filter(r=>perMs.includes(r[0])).reduce((x,r)=>x+wv(r),0);
+    const tot=wp.reduce((x,r)=>x+wv(r),0);const de=wp.reduce((m,r)=>r[0]<m?r[0]:m,'9');
+    const kk=el('div',{class:'kpis'});kk.appendChild(kpi('Gasto com a API oficial no período',brl(tp),`${perMs.length} ${perMs.length>1?'meses':'mês'} no período · custo real no Meta`,{hero:1}));
+    kk.appendChild(kpi('Total desde '+fD(de+'-01'),brl(tot),`${wp.length} meses lidos`));
     kk.appendChild(kpi('Por pedido fechado no período',setti.ped?brl2(tp/setti.ped):'–','gasto da API ÷ pedidos fechados no Setti'));
-    box.appendChild(card('Disparos pela API oficial do WhatsApp','Cobranças pagas de cada conta de mensagens no Meta (Cobrança e pagamentos). Contas em dólar convertidas a R$ 5,40, câmbio estimado. A conta antiga ainda vai entrar para completar o histórico.',kk,tabela([
-      {t:'Conta',k:x=>x.c},{t:'Moeda',k:x=>x.moeda},{t:'No período',n:1,k:x=>x.per,f:x=>brl(x.per)},{t:'Total',n:1,k:x=>x.tot,f:x=>brl(x.tot)},{t:'Valor original',n:1,k:x=>x.orig,f:x=>x.moeda==='USD'?'US$ '+x.orig.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):brl2(x.orig)},{t:'Cobranças',n:1,k:x=>x.n,f:x=>nf.format(x.n)},{t:'Primeira',k:x=>x.de,f:x=>fD(x.de)},{t:'Última',k:x=>x.ate,f:x=>fD(x.ate)}],lst)))}
+    const rows=wp.slice().sort((a,b)=>a[0]<b[0]?1:-1).map(r=>({mes:r[0],moeda:r[1],brlv:wv(r),orig:r[2]}));
+    box.appendChild(card('Custo da API oficial do WhatsApp por mês','Custo real lido no Faturamento do Meta (Atividade de pagamento), somando todos os números com cartão nos 2 portfólios. Meses em dólar convertidos a R$ '+USD+', câmbio estimado. Leitura 3x por semana.',kk,tabela([
+      {t:'Mês',k:x=>x.mes,f:x=>MES[+x.mes.slice(5)-1]+'/'+x.mes.slice(2,4)},{t:'Moeda lida',k:x=>x.moeda},{t:'Valor (R$)',n:1,k:x=>x.brlv,f:x=>brl(x.brlv)},{t:'Valor original',n:1,k:x=>x.orig,f:x=>x.moeda==='USD'?'US$ '+x.orig.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):brl2(x.orig)}],rows)))}
   const cm=new Map();orr.filter(r=>r[3]).forEach(r=>{const k2=r[2]+'|'+r[3].trim();const o=cm.get(k2)||[0,0,0];o[0]+=r[4];o[1]+=r[5];o[2]+=r[6];cm.set(k2,o)});
   const cl=[...cm].map(([k2,o])=>{const [c,f]=k2.split('|');return {c,f,n:o[0],m:o[1],g:o[2]}}).filter(x=>x.n>=5).sort((a,b)=>b.n-a.n);
   box.appendChild(card('Desempenho por campanha e fonte','Fontes do Kommo com 5 leads ou mais no período. Campanha paga do Meta ainda não chega identificada no Kommo: as fontes abaixo são disparos e formulários com nome próprio.',tabela([
