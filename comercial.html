@@ -3286,7 +3286,7 @@ window.AGORA={"esp":{"total":270,"faixas":[0,6,124,140],"por_funil":[["Comercial
     painel.appendChild(nt);
   }
   var pedido = 0;
-  function visivel() { return !!painel.parentNode && (!comercial || !sec.hidden) }
+  function visivel() { return !!painel.parentNode && (!sec || !sec.hidden) }
   function agenda() { if (pedido) return; pedido = requestAnimationFrame(function () { pedido = 0; if (visivel()) desenha() }) }
 
   // ---------- erros ----------

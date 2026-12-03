@@ -238,8 +238,9 @@ function barras(alvo,dados,fmt,opts={}){
   if(series.length>1||opts.legenda){const lg=document.createElement('div');lg.className='legend';lg.innerHTML=series.map((se,j)=>`<span><i style="background:${opts.cores?opts.cores[j]:cores[j%cores.length]}"></i>${esc(se.nome)}</span>`).join('');alvo.appendChild(lg)}
 }
 function linha(alvo,dados,fmt,opts={}){
-  const {g,ks,series}=dados;const W=760,H=opts.h||250,L=52,R=14,T=12,Bm=34;
+  const {g,ks}=dados;let {series}=dados;const W=760,H=opts.h||250,L=52,R=14,T=12,Bm=34;
   if(!ks.length||!series.length){alvo.innerHTML='<div class="empty">Sem dados neste período.</div>';return}
+  series=series.map(s=>({...s,vals:ks.map((_,i)=>{const v=+((s.vals||[])[i]);return isFinite(v)?v:0})}));
   const cores=COR();const fv=series.flatMap(s=>s.vals);const mn0=Math.min(0,...fv);const mn=mn0<0?-niceMax(-mn0):0;const max=opts.minAuto?Math.max(...fv):niceMax(Math.max(...fv));const lo=opts.minAuto?Math.min(...fv):mn;const rg=(max-lo)||1;const iw=W-L-R,ih=H-T-Bm;
   const X=i=>L+(ks.length===1?iw/2:iw*i/(ks.length-1)),Y=v=>T+ih-ih*(v-lo)/rg;
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Gráfico')}">`;
