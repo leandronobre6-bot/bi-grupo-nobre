@@ -4,13 +4,22 @@
   "fonte": "Faturamento do Meta (Atividade de pagamento), soma de TODOS os numeros com cartao nos 2 portfolios; valores em dolar convertidos para real. Leitura 3x/semana.",
   "cotacao_usd": 5.35,
   "detalhe": {
-    "2026-11": {"brl": 2026.04, "usd": 354.28, "numeros": 16},
-    "2026-12": {"brl": 510.44, "usd": 108.77, "numeros": 16, "parcial_ate": "2026-12-02"}
+    "2026-11": {
+      "brl": 2026.04,
+      "usd": 354.28,
+      "numeros": 16
+    },
+    "2026-12": {
+      "brl": 510.44,
+      "usd": 108.77,
+      "numeros": 16,
+      "parcial_ate": "2026-12-02"
+    }
   },
-  "atualizado": "2026-12-02 21:20",
+  "atualizado": "2026-12-04 08:47",
   "meses": {
     "2026-10": 5046.07,
     "2026-11": 3921.44,
-    "2026-12": 1092.36
+    "2026-12": 1006.57
   }
 }
