@@ -21,6 +21,7 @@ jobs:
       - name: Ler enviadas/entregues das 2 WABAs (analytics do Meta)
         env:
           META_TOKEN: ${{ secrets.META_TOKEN_WA }}
+          META_TOKEN2: ${{ secrets.META_TOKEN_WA2 }}
           WA_VOL_MODE: ${{ github.event.inputs.mode || vars.WA_VOL_MODE || 'apply' }}
         run: node build/wa_volume.js
       - name: Publicar (so no modo apply)
