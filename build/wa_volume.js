@@ -73,6 +73,13 @@ async function main() {
   if (!Object.keys(porDia).length) {
     console.log('--- DESCOBERTA (o que o token alcanca) ---');
     try { const me = await graph('/me?fields=id,name'); console.log('  token user: ' + me.name + ' (' + me.id + ')'); } catch (e) { console.log('  /me falhou: ' + e.message); }
+    try { const p = await graph('/me/permissions'); const ok = ((p.data||[]).filter(x=>x.status==='granted').map(x=>x.permission)); console.log('  permissoes do token: ' + (ok.length?ok.join(', '):'(nenhuma listada)')); } catch (e) { console.log('  /me/permissions: ' + e.message); }
+    for (const b of ['2419165905193341', '144548844017936']) {
+      try { const r = await graph('/' + b + '?fields=id,name'); console.log('  negocio ' + b + ': OK (' + r.name + ')'); } catch (e) { console.log('  negocio ' + b + ': ' + e.message); }
+    }
+    for (const w of WABAS) {
+      try { const r = await graph('/' + w + '?fields=id,name'); console.log('  WABA ' + w + ' (basico): OK (' + (r.name||'sem nome') + ')'); } catch (e) { console.log('  WABA ' + w + ' (basico): ' + e.message); }
+    }
     try {
       const b = await graph('/me/businesses?fields=id,name,owned_whatsapp_business_accounts{id,name},client_whatsapp_business_accounts{id,name}&limit=50');
       const arr = (b.data || []);
