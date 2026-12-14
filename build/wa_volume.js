@@ -20,7 +20,7 @@ const GRAPH = 'https://graph.facebook.com/v21.0';
 const HTML = path.join(__dirname, '..', 'comercial.html');
 const BUSINESSES = ['2419165905193341', '144548844017936'];
 const WABAS_FIXAS = (process.env.WA_WABAS || '2105041010376483,1906407536627306,1439724318263670').split(',').map(s => s.trim()).filter(Boolean);
-const DESDE = (process.env.WA_VOL_DESDE || '2026-11-01').trim(); // reescreve wa_dia de DESDE em diante
+const DESDE = (process.env.WA_VOL_DESDE || '2026-01-01').trim(); // reescreve wa_dia de DESDE em diante (teto Meta: 1 ano)
 
 const agora = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
 const diaDe = unix => new Date(unix * 1000).toISOString().slice(0, 10);
