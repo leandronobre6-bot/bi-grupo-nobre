@@ -19,7 +19,9 @@ const MODE = (process.env.WA_VOL_MODE || 'apply').toLowerCase();
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const HTML = path.join(__dirname, '..', 'comercial.html');
 const BUSINESSES = ['2419165905193341', '144548844017936'];
-const WABAS_FIXAS = (process.env.WA_WABAS || '1906407536627306,1439724318263670,2105041010376483,1616629899948032,3131721057177059,1107710238667132,1788892389903477,946779591378416,1054195347487780,2088291605129818,100090716852267,29204217142560493,28945908165067882,39695766233401747,40144934078483637,30470944362493480,29297860536489860,24715091958113378,29135036256166684,25095425570047468,28103572616010446').split(',').map(s => s.trim()).filter(Boolean);
+// Contas de WhatsApp do Grupo Nobre Educacao (business B). O token do business B so le por ID
+// (nao lista automatico). As que disparam leem; as sem atividade dao "Invalid parameter" ate comecarem.
+const WABAS_FIXAS = (process.env.WA_WABAS || '1906407536627306,1439724318263670,2105041010376483,1616629899948032,3131721057177059,1107710238667132,1788892389903477,946779591378416,1054195347487780').split(',').map(s => s.trim()).filter(Boolean);
 const DESDE = (process.env.WA_VOL_DESDE || '2026-01-01').trim(); // reescreve wa_dia de DESDE em diante (teto Meta: 1 ano)
 
 const agora = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
@@ -78,7 +80,7 @@ async function main() {
     for (const waba of wabas) {
       if (lidas.has(waba)) continue; // ja lida com sucesso por outro token
       // tenta a janela cheia; se der "Invalid parameter" (conta nova), tenta janelas mais recentes
-      const janelas = [inicio, fim - 300 * 86400, fim - 90 * 86400, fim - 25 * 86400];
+      const janelas = [inicio, fim - 25 * 86400];
       let ok = false, ult = '';
       for (const ini of janelas) {
         if (ini >= fim) continue;
