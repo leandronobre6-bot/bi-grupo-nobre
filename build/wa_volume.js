@@ -1,0 +1,93 @@
+// build/wa_volume.js - Preenche a QUANTIDADE de disparos (MKT.wa_dia: dia, enviadas, entregues)
+// lendo o analytics de mensagens das 2 contas oficiais (WABAs) direto no graph.facebook.com.
+// Roda no GitHub Actions, sem computador. Complementa o whatsapp_custo.js (que so cuida do CUSTO).
+//
+// Fonte: GET /{waba-id}?fields=analytics.start(UNIX).end(UNIX).granularity(DAY)
+//   -> analytics.data_points: [{start, end, sent, delivered}]  (sent=enviadas, delivered=entregues)
+// Soma as 2 WABAs por dia. Mantem o historico anterior ao primeiro dia buscado.
+//
+// MODOS (env WA_VOL_MODE):
+//   "apply" (PADRAO): reescreve MKT.wa_dia de DESDE em diante.
+//   "dump" : so mostra o que faria, nao grava.
+// Segredo: META_TOKEN (mesmo do meta_ads). Precisa de permissao de WhatsApp na conta.
+
+const fs = require('fs');
+const path = require('path');
+
+const TOKEN = process.env.META_TOKEN;
+const MODE = (process.env.WA_VOL_MODE || 'apply').toLowerCase();
+const GRAPH = 'https://graph.facebook.com/v21.0';
+const HTML = path.join(__dirname, '..', 'comercial.html');
+
+// As 2 contas oficiais (portfolios). Pode sobrescrever por env WA_WABAS="id1,id2".
+const WABAS = (process.env.WA_WABAS || '1449224473733724,1439724318263670')
+  .split(',').map(s => s.trim()).filter(Boolean);
+
+// A partir de quando reescrever o wa_dia (mantem o historico antes disso).
+const DESDE = (process.env.WA_VOL_DESDE || '2026-11-01').trim(); // YYYY-MM-DD
+
+const agora = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
+const diaDe = unix => new Date(unix * 1000).toISOString().slice(0, 10);
+
+async function graph(pathq) {
+  const sep = pathq.indexOf('?') >= 0 ? '&' : '?';
+  const url = GRAPH + pathq + sep + 'access_token=' + encodeURIComponent(TOKEN);
+  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  const j = await r.json();
+  if (j.error) throw new Error('Meta API (' + (j.error.code || '?') + '): ' + j.error.message);
+  return j;
+}
+
+function carregaBloco(lines, nome) {
+  const idx = lines.findIndex(l => l.indexOf('window.' + nome + '=') === 0);
+  if (idx < 0) throw new Error('nao achei window.' + nome);
+  const obj = JSON.parse(lines[idx].replace(new RegExp('^window\\.' + nome + '='), '').replace(/;\s*$/, ''));
+  return { idx, obj };
+}
+
+async function main() {
+  if (!TOKEN) throw new Error('Falta segredo META_TOKEN');
+  const inicio = Math.floor(new Date(DESDE + 'T00:00:00Z').getTime() / 1000);
+  const fim = Math.floor(Date.now() / 1000);
+
+  // mapa dia -> [enviadas, entregues] somando as WABAs
+  const porDia = {};
+  for (const waba of WABAS) {
+    console.log('== WABA ' + waba + ' ==');
+    const q = '/' + waba + '?fields=analytics.start(' + inicio + ').end(' + fim + ').granularity(DAY)';
+    const j = await graph(q);
+    const pts = (j.analytics && j.analytics.data_points) || [];
+    console.log('  data_points: ' + pts.length);
+    for (const p of pts) {
+      const d = diaDe(p.start);
+      if (!porDia[d]) porDia[d] = [0, 0];
+      porDia[d][0] += Number(p.sent || 0);
+      porDia[d][1] += Number(p.delivered || 0);
+    }
+  }
+
+  const dias = Object.keys(porDia).sort();
+  const novas = dias.map(d => [d, porDia[d][0], porDia[d][1]]);
+  const totEnv = novas.reduce((a, r) => a + r[1], 0);
+  const totEnt = novas.reduce((a, r) => a + r[2], 0);
+  console.log('Dias lidos: ' + novas.length + ' | enviadas=' + totEnv + ' entregues=' + totEnt);
+  if (novas.length) console.log('  primeiro: ' + JSON.stringify(novas[0]) + ' | ultimo: ' + JSON.stringify(novas[novas.length - 1]));
+
+  if (MODE === 'dump') { console.log('MODO CONFERENCIA: nada gravado.'); return; }
+  if (!novas.length) { console.log('Nenhum dia retornado: nada reescrito (preserva o que ja tem).'); return; }
+
+  const lines = fs.readFileSync(HTML, 'utf8').split('\n');
+  const M = carregaBloco(lines, 'MKT');
+  const antigos = (M.obj.wa_dia || []).filter(r => String(r[0]) < DESDE);
+  const novoArr = antigos.concat(novas).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+  const igual = JSON.stringify(M.obj.wa_dia) === JSON.stringify(novoArr);
+  if (igual) { console.log('Sem mudanca no wa_dia: nada reescrito.'); return; }
+  M.obj.wa_dia = novoArr;
+  M.obj.wa_dia_cols = ['dia', 'enviadas', 'entregues'];
+  M.obj.wa_vol_gerado = agora();
+  lines[M.idx] = 'window.MKT=' + JSON.stringify(M.obj) + ';';
+  fs.writeFileSync(HTML, lines.join('\n'));
+  console.log('OK: MKT.wa_dia atualizado (' + novoArr.length + ' linhas, ate ' + novoArr[novoArr.length - 1][0] + '). wa_vol_gerado=' + M.obj.wa_vol_gerado);
+}
+main().catch(e => { console.error('ERRO:', e.message); process.exit(1); });
