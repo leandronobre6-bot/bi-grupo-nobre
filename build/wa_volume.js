@@ -80,6 +80,15 @@ async function main() {
     for (const w of WABAS) {
       try { const r = await graph('/' + w + '?fields=id,name'); console.log('  WABA ' + w + ' (basico): OK (' + (r.name||'sem nome') + ')'); } catch (e) { console.log('  WABA ' + w + ' (basico): ' + e.message); }
     }
+    for (const b of ['2419165905193341', '144548844017936']) {
+      for (const edge of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+        try {
+          const r = await graph('/' + b + '/' + edge + '?fields=id,name&limit=50');
+          const arr = (r.data || []).map(w => w.id + '/' + (w.name || 'sem nome'));
+          console.log('  ' + b + ' ' + edge + ' (' + arr.length + '): ' + arr.join(' | '));
+        } catch (e) { console.log('  ' + b + ' ' + edge + ': ' + e.message); }
+      }
+    }
     try {
       const b = await graph('/me/businesses?fields=id,name,owned_whatsapp_business_accounts{id,name},client_whatsapp_business_accounts{id,name}&limit=50');
       const arr = (b.data || []);
