@@ -784,13 +784,6 @@ function vGeral(P,box){
   k.appendChild(kpi('Em aberto',brl(ab.val),`${nf.format(ab.ped)} pedidos aguardando fechamento`));
   box.appendChild(k);
 
-  // recomendações
-  const recs=recomendacoes(P);const rg=el('div',{class:'reclist'});
-  recs.forEach(r=>rg.appendChild(el('details',{class:'recline '+r.c},el('summary',{},el('span',{class:'tag',text:r.tag}),el('b',{text:r.t})),el('div',{class:'recbody',text:r.d}))));
-  const aiBox=el('div',{class:'ai'});const aiBtn=el('button',{class:'btn primary',type:'button',text:'Gerar dicas do dia com o Claude'});
-  aiBtn.hidden=!sample;
-  aiBtn.addEventListener('click',()=>dicasClaude(P,recs,aiBox,aiBtn));
-  box.appendChild(card('Recomendações para hoje','Leitura automática dos números com os filtros acima: meta, produtos, equipe, leads e pendências.',rg,el('div',{style:'display:flex;gap:10px;align-items:center;flex-wrap:wrap'},aiBtn,el('span',{class:'note',text:sample?'O Claude lê só os números somados deste painel, sem dados de clientes.':''})),aiBox));
 
   // gráfico: faturamento no tempo
   const ex=eixo(P.a,P.b);const g=el('div',{class:'grid'});
