@@ -19,7 +19,7 @@ const MODE = (process.env.WA_VOL_MODE || 'apply').toLowerCase();
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const HTML = path.join(__dirname, '..', 'comercial.html');
 const BUSINESSES = ['2419165905193341', '144548844017936'];
-const WABAS_FIXAS = (process.env.WA_WABAS || '1906407536627306,2105041010376483,1439724318263670').split(',').map(s => s.trim()).filter(Boolean);
+const WABAS_FIXAS = (process.env.WA_WABAS || '1449224473733724').split(',').map(s => s.trim()).filter(Boolean);
 const DESDE = (process.env.WA_VOL_DESDE || '2026-11-01').trim(); // reescreve wa_dia de DESDE em diante
 
 const agora = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
@@ -73,7 +73,7 @@ async function main() {
     const token = TOKENS[i];
     console.log('== TOKEN ' + (i + 1) + ' de ' + TOKENS.length + ' ==');
     let wabas = await descobreWabas(token, nomeConta);
-    if (i === 0) wabas = [...new Set(wabas.concat(WABAS_FIXAS))]; // sempre tenta tambem os IDs fixos (ex. business B compartilhado)
+    if (!wabas.length && i === 0) { wabas = WABAS_FIXAS.slice(); console.log('  sem WABAs descobertas, usando IDs fixos'); }
     console.log('  WABAs deste token: ' + wabas.length + (wabas.length ? ' -> ' + wabas.map(c => c + '(' + (nomeConta[c] || '?') + ')').join(', ') : ''));
     for (const waba of wabas) {
       if (lidas.has(waba)) continue;
