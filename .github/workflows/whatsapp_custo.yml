@@ -15,7 +15,7 @@ on:
         required: false
         default: ""
   schedule:
-    - cron: "14 * * * *"
+    - cron: "57 1-23/2 * * *"
 permissions:
   contents: write
 concurrency:

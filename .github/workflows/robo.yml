@@ -7,7 +7,7 @@ on:
         required: false
         default: "true"
   schedule:
-    - cron: "7 * * * *"   # de hora em hora
+    - cron: "17 1-23/2 * * *"   # de 2 em 2h, escalonado (nao competem)
 permissions:
   contents: read
 concurrency:

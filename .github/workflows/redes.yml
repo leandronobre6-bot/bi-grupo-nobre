@@ -7,7 +7,7 @@ on:
         required: false
         default: "dump"
   schedule:
-    - cron: "17 * * * *"   # de hora em hora (minuto 17, longe dos outros robos)
+    - cron: "9 1-23/2 * * *"   # de 2 em 2h, escalonado (nao competem)
 permissions:
   contents: write
 concurrency:

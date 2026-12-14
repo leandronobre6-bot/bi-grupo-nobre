@@ -7,7 +7,7 @@ on:
         required: false
         default: "dump"
   schedule:
-    - cron: "12 * * * *"
+    - cron: "53 */2 * * *"
 permissions:
   contents: write
 concurrency:
