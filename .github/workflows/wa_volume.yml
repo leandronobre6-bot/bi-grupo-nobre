@@ -6,8 +6,6 @@ on:
         description: "dump = conferir | apply = atualizar"
         required: false
         default: "dump"
-  schedule:
-    - cron: "1 */2 * * *"
 permissions:
   contents: write
 concurrency:
