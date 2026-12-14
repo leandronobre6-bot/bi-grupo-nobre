@@ -50,10 +50,19 @@ async function main() {
   const inicio = Math.floor(new Date(DESDE + 'T00:00:00Z').getTime() / 1000);
   const fim = Math.floor(Date.now() / 1000);
 
-  // mapa dia -> [enviadas, entregues] somando as WABAs
+  // Descobre TODAS as contas de WhatsApp atribuidas ao leitor (nao depende de IDs fixos).
+  let contas = [];
+  try {
+    const r = await graph('/me/assigned_whatsapp_business_accounts?fields=id,name&limit=200');
+    contas = (r.data || []).map(w => String(w.id));
+  } catch (e) { console.log('nao listou contas atribuidas: ' + e.message); }
+  if (!contas.length) { contas = WABAS.slice(); console.log('usando IDs fixos (nenhuma conta atribuida listada)'); }
+  else console.log('contas atribuidas ao leitor: ' + contas.length);
+
+  // mapa dia -> [enviadas, entregues] somando as contas
   const porDia = {};
   const erros = [];
-  for (const waba of WABAS) {
+  for (const waba of contas) {
     console.log('== WABA ' + waba + ' ==');
     const q = '/' + waba + '?fields=analytics.start(' + inicio + ').end(' + fim + ').granularity(DAY)';
     try {
