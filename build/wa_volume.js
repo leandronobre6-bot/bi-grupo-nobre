@@ -76,8 +76,7 @@ async function main() {
     wabas = [...new Set(wabas.concat(WABAS_FIXAS))]; // tenta tambem os IDs fixos (teste de leitura direta)
     console.log('  WABAs deste token: ' + wabas.length + (wabas.length ? ' -> ' + wabas.map(c => c + '(' + (nomeConta[c] || '?') + ')').join(', ') : ''));
     for (const waba of wabas) {
-      if (lidas.has(waba)) continue;
-      lidas.add(waba);
+      if (lidas.has(waba)) continue; // ja lida com sucesso por outro token
       try {
         const j = await graph('/' + waba + '?fields=analytics.start(' + inicio + ').end(' + fim + ').granularity(DAY)', token);
         const pts = (j.analytics && j.analytics.data_points) || [];
@@ -87,6 +86,7 @@ async function main() {
           porDia[d][0] += Number(p.sent || 0);
           porDia[d][1] += Number(p.delivered || 0);
         }
+        lidas.add(waba); // marca so apos ler com sucesso
         totalWabas++;
       } catch (e) { console.log('  WABA ' + waba + ' falhou: ' + e.message); }
     }
