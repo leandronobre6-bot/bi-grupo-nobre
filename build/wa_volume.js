@@ -50,14 +50,27 @@ async function main() {
   const inicio = Math.floor(new Date(DESDE + 'T00:00:00Z').getTime() / 1000);
   const fim = Math.floor(Date.now() / 1000);
 
-  // Descobre TODAS as contas de WhatsApp atribuidas ao leitor (nao depende de IDs fixos).
+  // Descobre TODAS as contas-mae (WABAs) dos dois negocios e soma o analytics de cada uma
+  // (o analytics da WABA ja agrega todos os numeros dela). Nao depende de IDs fixos.
+  const BUSINESSES = ['2419165905193341', '144548844017936'];
+  const nomeConta = {};
   let contas = [];
+  for (const b of BUSINESSES) {
+    for (const edge of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+      try {
+        const r = await graph('/' + b + '/' + edge + '?fields=id,name&limit=200');
+        for (const w of (r.data || [])) { contas.push(String(w.id)); nomeConta[w.id] = w.name || w.id; }
+      } catch (e) { console.log('  ' + b + '/' + edge + ': ' + e.message); }
+    }
+  }
+  // tambem as atribuidas diretamente ao usuario do sistema
   try {
     const r = await graph('/me/assigned_whatsapp_business_accounts?fields=id,name&limit=200');
-    contas = (r.data || []).map(w => String(w.id));
-  } catch (e) { console.log('nao listou contas atribuidas: ' + e.message); }
-  if (!contas.length) { contas = WABAS.slice(); console.log('usando IDs fixos (nenhuma conta atribuida listada)'); }
-  else console.log('contas atribuidas ao leitor: ' + contas.length);
+    for (const w of (r.data || [])) { contas.push(String(w.id)); nomeConta[w.id] = w.name || w.id; }
+  } catch (e) { /* ignora */ }
+  contas = [...new Set(contas)];
+  if (!contas.length) { contas = WABAS.slice(); console.log('usando IDs fixos (nenhuma WABA descoberta)'); }
+  else console.log('WABAs descobertas: ' + contas.length + ' -> ' + contas.map(c => c + '(' + (nomeConta[c] || '?') + ')').join(', '));
 
   // mapa dia -> [enviadas, entregues] somando as contas
   const porDia = {};
