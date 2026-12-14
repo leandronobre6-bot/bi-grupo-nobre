@@ -52,18 +52,38 @@ async function main() {
 
   // mapa dia -> [enviadas, entregues] somando as WABAs
   const porDia = {};
+  const erros = [];
   for (const waba of WABAS) {
     console.log('== WABA ' + waba + ' ==');
     const q = '/' + waba + '?fields=analytics.start(' + inicio + ').end(' + fim + ').granularity(DAY)';
-    const j = await graph(q);
-    const pts = (j.analytics && j.analytics.data_points) || [];
-    console.log('  data_points: ' + pts.length);
-    for (const p of pts) {
-      const d = diaDe(p.start);
-      if (!porDia[d]) porDia[d] = [0, 0];
-      porDia[d][0] += Number(p.sent || 0);
-      porDia[d][1] += Number(p.delivered || 0);
-    }
+    try {
+      const j = await graph(q);
+      const pts = (j.analytics && j.analytics.data_points) || [];
+      console.log('  data_points: ' + pts.length);
+      for (const p of pts) {
+        const d = diaDe(p.start);
+        if (!porDia[d]) porDia[d] = [0, 0];
+        porDia[d][0] += Number(p.sent || 0);
+        porDia[d][1] += Number(p.delivered || 0);
+      }
+    } catch (e) { console.log('  FALHOU: ' + e.message); erros.push(waba + ': ' + e.message); }
+  }
+
+  // Descoberta: se nada veio, lista o que o token CONSEGUE enxergar (pra saber se e escopo ou asset).
+  if (!Object.keys(porDia).length) {
+    console.log('--- DESCOBERTA (o que o token alcanca) ---');
+    try { const me = await graph('/me?fields=id,name'); console.log('  token user: ' + me.name + ' (' + me.id + ')'); } catch (e) { console.log('  /me falhou: ' + e.message); }
+    try {
+      const b = await graph('/me/businesses?fields=id,name,owned_whatsapp_business_accounts{id,name},client_whatsapp_business_accounts{id,name}&limit=50');
+      const arr = (b.data || []);
+      console.log('  negocios acessiveis: ' + arr.length);
+      for (const n of arr) {
+        const own = ((n.owned_whatsapp_business_accounts || {}).data || []).map(w => w.id + '/' + w.name);
+        const cli = ((n.client_whatsapp_business_accounts || {}).data || []).map(w => w.id + '/' + w.name);
+        console.log('   - ' + n.name + ' (' + n.id + ') | WABAs proprias: [' + own.join(' , ') + '] | clientes: [' + cli.join(' , ') + ']');
+      }
+    } catch (e) { console.log('  /me/businesses falhou: ' + e.message); }
+    throw new Error('Token sem acesso de WhatsApp as WABAs pedidas. ' + erros.join(' | '));
   }
 
   const dias = Object.keys(porDia).sort();
