@@ -761,7 +761,7 @@ function vGeral(P,box){
   {const _wd=M.wa_dia||[];const _ult=_wd.length?_wd[_wd.length-1][0]:null;
    const _ddmm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'sem base';
    const _parado=_ult?Math.floor((new Date(P.corte+'T00:00:00Z')-new Date(_ult+'T00:00:00Z'))/864e5):null;
-   if(en>0) k.appendChild(kpi('Leads Disparos API',nf.format(en),varTxt(en,enP,ref)+` · ${nf.format(et)} entregues (${pct(et/en)}) · WhatsApp oficial (contas Grupo Nobre) no período`));
+   if(en>0) k.appendChild(kpi('Leads Disparos API',nf.format(en),varTxt(en,enP,ref)+` · ${nf.format(et)} entregues (${pct(et/en)}) · mensagens pelo WhatsApp oficial no período`));
    else k.appendChild(kpi('Leads Disparos API','sem leitura',`contagem de disparos parada${_ult?', última leitura '+_ddmm(_ult):''}${_parado&&_parado>0?' (há '+_parado+' dias)':''} · a API oficial não libera essa contagem para estas contas; o custo segue vivo no card Custo API Oficial`));}
   // 9 — Pedidos
   k.appendChild(kpi('Pedidos',nf.format(sc.ped),varTxt(sc.ped,sp.ped,ref)));
