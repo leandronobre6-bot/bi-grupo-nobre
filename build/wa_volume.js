@@ -77,18 +77,24 @@ async function main() {
     console.log('  WABAs deste token: ' + wabas.length + (wabas.length ? ' -> ' + wabas.map(c => c + '(' + (nomeConta[c] || '?') + ')').join(', ') : ''));
     for (const waba of wabas) {
       if (lidas.has(waba)) continue; // ja lida com sucesso por outro token
-      try {
-        const j = await graph('/' + waba + '?fields=analytics.start(' + inicio + ').end(' + fim + ').granularity(DAY)', token);
-        const pts = (j.analytics && j.analytics.data_points) || [];
-        for (const p of pts) {
-          const d = diaDe(p.start);
-          if (!porDia[d]) porDia[d] = [0, 0];
-          porDia[d][0] += Number(p.sent || 0);
-          porDia[d][1] += Number(p.delivered || 0);
-        }
-        lidas.add(waba); // marca so apos ler com sucesso
-        totalWabas++;
-      } catch (e) { console.log('  WABA ' + waba + ' falhou: ' + e.message); }
+      // tenta a janela cheia; se der "Invalid parameter" (conta nova), tenta janelas mais recentes
+      const janelas = [inicio, fim - 300 * 86400, fim - 90 * 86400, fim - 25 * 86400];
+      let ok = false, ult = '';
+      for (const ini of janelas) {
+        if (ini >= fim) continue;
+        try {
+          const j = await graph('/' + waba + '?fields=analytics.start(' + ini + ').end(' + fim + ').granularity(DAY)', token);
+          const pts = (j.analytics && j.analytics.data_points) || [];
+          for (const p of pts) {
+            const d = diaDe(p.start);
+            if (!porDia[d]) porDia[d] = [0, 0];
+            porDia[d][0] += Number(p.sent || 0);
+            porDia[d][1] += Number(p.delivered || 0);
+          }
+          lidas.add(waba); totalWabas++; ok = true; break;
+        } catch (e) { ult = e.message; if (!/Invalid parameter/i.test(e.message)) break; }
+      }
+      if (!ok) console.log('  WABA ' + waba + ' falhou: ' + ult);
     }
   }
 
