@@ -6,8 +6,15 @@ on:
         description: "dump = so conferir (nao altera o BI) | apply = atualizar o BI"
         required: false
         default: "dump"
+      scope:
+        description: "window = cache + ultimos ~60 dias (padrao) | full = remonta o cache (varre desde 2022)"
+        required: false
+        default: "window"
   schedule:
-    - cron: "33 6 * * *"   # 1x/dia (03:33 BRT): a base de CAC/clientes muda devagar; evita varrer 60 meses do Setti de 2 em 2h (pedido do provedor da API)
+    # Dia a dia: so os ultimos ~60 dias do Setti (cache guarda o historico). 1x/dia (a base de CAC/clientes muda devagar).
+    - cron: "33 6 * * *"
+    # Mensal: remonta/corrige o cache varrendo o historico completo (so "quando monta"), dia 1 as 05:15 UTC.
+    - cron: "15 5 1 * *"
 permissions:
   contents: write
 concurrency:
@@ -18,12 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Reconstruir window.NOVOS (alunos novos, Setti)
+      - name: Reconstruir window.NOVOS/CLIENTES (Setti, com cache)
         env:
           SETTI_KEY: ${{ secrets.SETTI_KEY }}
-          # No disparo manual vale a opcao escolhida; no automatico vale a variavel NOVOS_MODE (padrao apply; validado em dump).
+          # No disparo manual vale a opcao escolhida; no automatico vale a variavel NOVOS_MODE (padrao apply).
           NOVOS_MODE: ${{ github.event.inputs.mode || vars.NOVOS_MODE || 'apply' }}
+          # Escopo: o cron mensal ('15 5 1 * *') remonta o cache (full); qualquer outro horario e window; manual usa o input.
+          NOVOS_SCOPE: ${{ github.event.inputs.scope || (github.event.schedule == '15 5 1 * *' && 'full' || 'window') }}
           DESDE_YM: "2022-01"
+          MESES: "1"
         run: node build/novos.js
       - name: Trava anti-PII e publicar (so no modo apply)
         if: ${{ (github.event.inputs.mode || vars.NOVOS_MODE || 'apply') == 'apply' }}
@@ -35,9 +45,9 @@ jobs:
           node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
           git config user.name "robo-bi"
           git config user.email "robo-bi@users.noreply.github.com"
-          git add comercial.html data/version.json
-          git commit -m "Atualiza alunos novos do BI (window.NOVOS via API Setti, rodada automatica)" || { echo "nada a commitar"; exit 0; }
-          # Push com rebase em caso de corrida com outra rodada (so mexemos na linha window.NOVOS).
+          git add comercial.html data/version.json data/novos_base.json
+          git commit -m "Atualiza alunos novos/clientes do BI (Setti com cache de 60 dias, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          # Push com rebase em caso de corrida com outra rodada.
           for i in 1 2 3; do
             if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
             echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
