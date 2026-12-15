@@ -7,7 +7,7 @@ on:
         required: false
         default: "dump"
   schedule:
-    - cron: "33 1-23/2 * * *"   # de 2 em 2h, escalonado (nao competem)
+    - cron: "33 6 * * *"   # 1x/dia (03:33 BRT): a base de CAC/clientes muda devagar; evita varrer 60 meses do Setti de 2 em 2h (pedido do provedor da API)
 permissions:
   contents: write
 concurrency:
