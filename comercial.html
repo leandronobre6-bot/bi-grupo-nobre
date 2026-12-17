@@ -1892,7 +1892,7 @@ function vComercial(P,box){
     if(C.gerado)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
   }
   // ---------- desenvolvimento do time no dia ----------
-  const A=window.ATIV;if(!A)return;
+  const A0=window.ATIV;if(!A0)return;const VD=A0.vendedor_dia_comercial||A0.vendedor_dia;const A={vendedor_dia:VD};
   const dias=[...new Set(A.vendedor_dia.map(r=>r[0]))].sort();const dRef=dias.filter(d=>d<=hojeReal()).pop();if(!dRef)return;
   const cy=cicloDe(hojeReal()),ca=cIni(cy),cb=cFim(cy);
   const ativos=[...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v));
@@ -1901,10 +1901,10 @@ function vComercial(P,box){
     const hoje=A.vendedor_dia.filter(r=>r[1]===v&&r[0]===dRef);const sumI=(rs,i)=>rs.reduce((s,r)=>s+(+r[i]||0),0);
     const d30=A.vendedor_dia.filter(r=>r[1]===v&&r[0]>addD(dRef,-30)&&r[0]<=dRef);const nd=new Set(d30.map(r=>r[0])).size||1;
     const vd=vendasPeriodo(dRef,dRef,v),vc=vendasPeriodo(ca,hojeReal(),v);const mc=SEM_META.has(v)?0:metaVendPeriodo('ciclo',ca);
-    const ln=KR.filter(r=>r.v===v&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
+    const ln=KR.filter(r=>r.v===v&&r.fu==='Comercial'&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
     return {v,env:sumI(hoje,2),envM:sumI(d30,2)/nd,conv:sumI(hoje,3),convM:sumI(d30,3)/nd,r15:sumI(hoje,4),nr:sumI(hoje,7),min:sumI(hoje,6),vd:vd.val,vp:vd.ped,vc:vc.val,mc,ln,ab:+rt[1]||0,p25:+rt[5]||0};
   });
-  box.appendChild(card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Atividade no WhatsApp do Kommo no dia, resultado no Setti e carteira no funil Comercial. Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
+  box.appendChild(card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Só o funil Comercial do Kommo: mensagens, conversas e respostas do dia, leads novos, abertos e sem retorno. Vendas pelo Setti (onde o dinheiro entra). Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
     {t:'Consultor',k:x=>x.v},
     {t:'Mensagens enviadas',n:1,k:x=>x.env,f:x=>el('span',{html:`<b>${nf.format(x.env)}</b><br><small>média ${nf.format(Math.round(x.envM))}/dia</small>`})},
     {t:'Conversas',n:1,k:x=>x.conv,f:x=>el('span',{html:`<b>${nf.format(x.conv)}</b><br><small>média ${nf.format(Math.round(x.convM))}/dia</small>`})},

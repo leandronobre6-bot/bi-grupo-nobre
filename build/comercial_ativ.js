@@ -114,6 +114,14 @@ async function main() {
   }
   console.log('Mensagens: saida=' + totOut + ' entrada=' + totIn + ' | leads com conversa=' + Object.keys(porLead).length);
 
+  // leads do funil Comercial (decisao de 17/12/2026: o controle do desenvolvimento do time usa so o funil Comercial)
+  const COMERCIAL = 13666616; const doComercial = new Set();
+  for (let p = 1; p <= 400; p++) {
+    let j; try { j = await kget(`/api/v4/leads?filter[pipeline_id][]=${COMERCIAL}&filter[updated_at][from]=${from}&page=${p}&limit=250`); } catch (e) { console.log('  leads do Comercial parou na pag ' + p); break; }
+    const ls = (j._embedded && j._embedded.leads) || []; ls.forEach(l => doComercial.add(String(l.id))); if (ls.length < 250) break;
+  }
+  console.log('Leads do funil Comercial mexidos na janela: ' + doComercial.size);
+  function agrega(filtroLead) {
   // ATIV por (dia, vendedor): enviadas, conversas, r15, r60, soma_min_cap24h, n_resp
   const ag = {}; // dia|vend -> {...}
   const key = (d, v) => d + '|' + v;
@@ -121,6 +129,7 @@ async function main() {
   const horaAg = {}; // hora -> enviadas
   let somaGlobal = [], respondidasTot = 0;
   for (const lead of Object.keys(porLead)) {
+    if (filtroLead && !filtroLead(lead)) continue;
     const msgs = porLead[lead].filter(m => m.ts).sort((a, b) => a.ts - b.ts);
     // enviadas + conversas + distribuicao por hora
     for (const m of msgs) if (m.dir === 'out' && m.user && !NAO_VEND.has(m.user)) {
@@ -143,6 +152,12 @@ async function main() {
     }
   }
   const rows = Object.values(ag).map(a => [a.dia, a.vend, a.enviadas, a.leads.size, a.r15, a.r60, Math.round(a.somaMin), a.nResp, 1]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+  return { rows, horaAg, somaGlobal, respondidasTot };
+  }
+  const tudo = agrega(null);
+  const rows = tudo.rows, horaAg = tudo.horaAg, somaGlobal = tudo.somaGlobal, respondidasTot = tudo.respondidasTot;
+  const rowsCom = agrega(l => doComercial.has(String(l))).rows;
+  console.log('ATIV so do funil Comercial: ' + rowsCom.length + ' linhas (dia x vendedor)');
   somaGlobal.sort((a, b) => a - b);
   const mediana = somaGlobal.length ? Math.round(somaGlobal[Math.floor(somaGlobal.length / 2)] * 10) / 10 : 0;
   const hora = Array.from({ length: 24 }, (_, h) => [h, horaAg[h] || 0]);
@@ -185,7 +200,7 @@ async function main() {
   const desde = diaBRT(from), ate = diaBRT(Math.floor(Date.now() / 1000));
   const A = carregaBloco(lines, 'ATIV');
   A.obj.desde = desde; A.obj.ate = ate; A.obj.mediana_min = mediana; A.obj.respondidas = respondidasTot;
-  A.obj.vendedor_dia = rows; A.obj.hora = hora; A.obj.gerado = carimbo;
+  A.obj.vendedor_dia = rows; A.obj.vendedor_dia_comercial = rowsCom; A.obj.hora = hora; A.obj.gerado = carimbo;
   A.obj.fonte = 'API Kommo (eventos outgoing/incoming_chat_message)';
   lines[A.idx] = 'window.ATIV=' + JSON.stringify(A.obj) + ';';
   // INDIC: vem das notas INDICACAO_BOT que o Salesbot do Kommo poe no lead quando o cliente
