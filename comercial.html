@@ -1432,7 +1432,7 @@ function vPlano(P,box){
       {t:'Total do mês',n:1,k:x=>x.M.mes.val,f:x=>brl(x.M.mes.val)},
       {t:'Leads mês',n:1,k:x=>x.LM[0],f:x=>nf.format(x.LM[0])},{t:'Fechou dos leads (mês)',n:1,k:x=>x.LM[0]?x.LM[1]/x.LM[0]:-1,f:x=>`${nf.format(x.LM[1])} (${x.LM[0]?pct(x.LM[1]/x.LM[0]):'–'})`},
       {t:'Leads ciclo',n:1,k:x=>x.LC[0],f:x=>nf.format(x.LC[0])},{t:'Fechou dos leads (ciclo)',n:1,k:x=>x.LC[0]?x.LC[1]/x.LC[0]:-1,f:x=>`${nf.format(x.LC[1])} (${x.LC[0]?pct(x.LC[1]/x.LC[0]):'–'})`},{t:'% meta do mês',n:1,k:x=>x.M.mes.val/x.M.meta.valor,f:x=>pill(x.M)},
-      {t:'Ativos no Comercial',n:1,k:x=>(retV(x.v)||[0,0])[1],f:x=>{const r=retV(x.v);return r?nf.format(r[1]):'–'}},{t:'Sem retorno 3+ / 6+ / 15+ / 25+ dias',n:1,k:x=>(retV(x.v)||[0,0,0])[2],f:x=>{const r=retV(x.v);return r?`${nf.format(r[2])} / ${nf.format(r[3])} / ${nf.format(r[4])} / ${nf.format(r[5])}`:'–'}},
+      {t:'Ativos no Comercial',n:1,k:x=>(retV(x.v)||[0,0])[1],f:x=>{const r=retV(x.v);return r?nf.format(r[1]):'–'}},{t:'Sem retorno 03 / 10 / 20 dias +',n:1,k:x=>(retV(x.v)||[0,0,0])[2],f:x=>{const r=retV(x.v);return r?`${nf.format(r[2])} / ${nf.format(r[6]||0)} / ${nf.format(r[7]||0)}`:'–'}},
       {t:'Total do ciclo',n:1,k:x=>x.mes.val,f:x=>brl(x.mes.val)},{t:'% meta do ciclo',n:1,k:x=>x.mes.val/x.meta.valor,f:x=>pill(x)},
       {t:'Falta por dia (ciclo)',n:1,k:x=>x.porDia,f:x=>x.falta?brl(x.porDia):'ciclo batido'},{t:'Vendas por dia (ciclo)',n:1,k:x=>x.pedDia,f:x=>x.falta?nf.format(Math.max(1,Math.ceil(x.pedDia))):'–'},
       {t:'Vendas 48 h',n:1,k:x=>x.h48.val,f:x=>`${brl(x.h48.val)} (${nf.format(x.h48.ped)})`},
@@ -1451,7 +1451,7 @@ function vPlano(P,box){
   {const mA=HOJE.slice(0,7),cA=cicloDe(HOJE);const lm=leadsV(x.v,mA+'-01',mEnd(mA)),lc=leadsV(x.v,cIni(cA),cFim(cA));
    k.appendChild(kpi('Leads recebidos no mês',nf.format(lm[0]),`fechou ${nf.format(lm[1])} desses leads (${lm[0]?pct(lm[1]/lm[0]):'–'})`));
    k.appendChild(kpi('Leads recebidos no ciclo',nf.format(lc[0]),`fechou ${nf.format(lc[1])} desses leads (${lc[0]?pct(lc[1]/lc[0]):'–'})`));}
-  {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 3+ dias · ${nf.format(r[3])} há 6+ · ${nf.format(r[4])} há 15+ · ${nf.format(r[5])} há 25+`:'aparece depois da coleta da noite'));}
+  {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 03+ dias · ${nf.format(r[6]||0)} há 10+ · ${nf.format(r[7]||0)} há 20+`:'aparece depois da coleta da noite'));}
   box.appendChild(k);
   roiIndivView(x,box);
   vPlano2(x,box);
@@ -1877,11 +1877,51 @@ function vVendedor(P,box){
     pedeSenhaCofre(box,'Página do vendedor','Cada vendedor vê só os próprios números. Digite a sua senha. A diretoria entra com a senha master e vê todos.');return;
   }
   barraCofre(box);
-  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));{const cd=cardDesenvolvimento(ST.vend||'');if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);return}
+  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));{const cd=cardDesenvolvimento(ST.vend||'');if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);organizaVendedor(box,true);return}
   const sv=ST.vend;ST.vend=COFRE.pessoa;
   try{const ini=box.childNodes.length;vPlano(P,box);const c0=box.childNodes[ini];if(c0&&c0.querySelector&&/Escolha o seu nome/.test((c0.querySelector('h3')||{}).textContent||''))c0.remove();
-    box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,COFRE.pessoa));{const cd=cardDesenvolvimento(COFRE.pessoa);if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);}
+    box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,COFRE.pessoa));{const cd=cardDesenvolvimento(COFRE.pessoa);if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);organizaVendedor(box,false);}
   finally{ST.vend=sv}
+}
+// ---------- página Vendedor: reorganiza em ordem de análise comercial (17/12/2026) ----------
+const ORDEM_VEND=[
+  ['1. Escolha',['Escolha o seu nome']],
+  ['1. Resultado do ciclo: quanto vendeu e quanto falta',['#kpis-topo','Plano do time hoje','Plano da semana']],
+  ['2. Produtos: o que vendeu e a meta de cada um',['Mix de produtos']],
+  ['3. O que fazer hoje',['Ações de hoje','Fila de atendimento prioritário','Links em aberto para cobrar']],
+  ['4. Leads e funil: de onde vem e quanto vira venda',['#funil','Funil de vendas','Funil por vendedor','Velocidade do funil','Tempo do ciclo de vendas','Leads de campanha por consultor']],
+  ['5. Atendimento: rapidez e volume de conversas',['Desenvolvimento do time','Atividades x resultados','SLA por hora do dia','Horários de maior conversão']],
+  ['6. Leads parados e perdas',['Leads parados agora','Motivos de perda','Objeções da enfermagem']],
+  ['7. Investimento e retorno',['Custo dos leads e retorno','Quanto investimos em você']]];
+const FORA_VEND=['Raio-X de hoje','Melhores horários para falar','Velocidade do atendimento','Funil do WhatsApp no mês','Vendedor'];
+function organizaVendedor(box,master){
+  const tit=c=>((c.querySelector&&c.querySelector(':scope > h3'))||{}).textContent||'';
+  const itens=[];let primeiraKpi=true;
+  const pega=(el)=>{
+    for(const c of [...el.children]){
+      if(c.classList.contains('cofre-bar'))continue;
+      if(c.tagName==='H2')continue;
+      if(c.classList.contains('grid')){pega(c);continue}
+      if(c.classList.contains('f')){itens.push({k:'#funil',el:c});continue}
+      if(c.classList.contains('kpis')&&!tit(c)){if(el===box&&primeiraKpi){itens.push({k:'#kpis-topo',el:c});primeiraKpi=false}else itens.push({k:'#funil',el:c});continue}
+      if(c.classList.contains('card')){itens.push({k:tit(c),el:c});continue}
+      if(c.tagName==='DIV'&&c.children.length){pega(c);continue}
+    }
+  };
+  pega(box);
+  const barra=box.querySelector(':scope > .cofre-bar');
+  [...box.children].forEach(c=>{if(c!==barra)c.remove()});
+  const usados=new Set();let nSec=0;
+  ORDEM_VEND.forEach(([sec,chaves])=>{
+    const grupo=[];
+    chaves.forEach(ch=>itens.forEach(it=>{if(usados.has(it))return;const ok=ch.startsWith('#')?it.k===ch:it.k.startsWith(ch);if(ok){usados.add(it);grupo.push(it)}}));
+    const visiveis=grupo.filter(it=>!(it.k==='Funil por vendedor'&&!master)&&!(it.k.startsWith('Escolha')&&!master));
+    if(!visiveis.length)return;
+    if(!sec.startsWith('1. Escolha'))box.appendChild(el('h2',{class:'sec-t',text:(++nSec)+'. '+sec.replace(/^\d+\. /,'')}));
+    visiveis.forEach(it=>{if(it.k.startsWith('Escolha')){const h=it.el.querySelector('h3');if(h)h.textContent='Escolha o vendedor'}box.appendChild(it.el)});
+  });
+  const resto=itens.filter(it=>!usados.has(it)&&!FORA_VEND.some(f=>it.k.startsWith(f))&&it.k!=='Vendedor');
+  if(resto.length){box.appendChild(el('h2',{class:'sec-t',text:(++nSec)+'. Outros'}));resto.forEach(it=>box.appendChild(it.el))}
 }
 // ---------- ADM (senha master): cadastro de metas, pendências, marketing e Kommo ----------
 let ADM_SUB='metas';
