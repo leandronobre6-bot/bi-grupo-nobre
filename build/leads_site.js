@@ -43,12 +43,13 @@ async function main() {
   const site = leads.filter(l => { const tags = ((l._embedded && l._embedded.tags) || []).map(t => t.name); const cf = (l.custom_fields_values || []).map(f => f.field_code); return tags.some(t => /^site\./.test(t)) || cf.includes('REFERRER'); });
   console.log('Leads desde ' + CORTE + ': ' + leads.length + ' | do site: ' + site.length);
   const cids = [...new Set(site.flatMap(l => ((l._embedded && l._embedded.contacts) || []).map(c => c.id)))];
-  const ufDe = {}; const camposContato = {};
+  const ufDe = {}; const prodDe = {}; const camposContato = {};
   for (let i = 0; i < cids.length; i += 50) {
     const j = await kget('/api/v4/contacts?limit=250&' + cids.slice(i, i + 50).map(id => 'filter[id][]=' + id).join('&'));
     for (const c of ((j._embedded && j._embedded.contacts) || [])) {
       for (const f of (c.custom_fields_values || [])) {
         camposContato[f.field_name] = (camposContato[f.field_name] || 0) + 1;
+        if (/^produto$/i.test(f.field_name)) prodDe[c.id] = String((f.values[0] || {}).value || '');
         if (/estado|^uf$/i.test(f.field_name)) { const v = String((f.values[0] || {}).value || '').trim().toUpperCase(); const sigla = UFS.has(v) ? v : (v.match(/\b([A-Z]{2})\b/) || [])[1]; if (sigla && UFS.has(sigla)) ufDe[c.id] = sigla; }
       }
     }
@@ -59,11 +60,15 @@ async function main() {
     const tags = ((l._embedded && l._embedded.tags) || []).map(t => t.name);
     const uf = ((l._embedded && l._embedded.contacts) || []).map(c => ufDe[c.id]).find(Boolean) || '';
     const tipo = tags.includes('site.compra') ? 'Compra' : tags.includes('site.pos') ? 'Ver preço | Pós' : 'Ver preço';
-    return [dataBR(l.created_at), '', '', uf, l.name || '', cf.REFERRER || '', 'Site Grupo Nobre | ' + tipo, cf.UTM_CAMPAIGN || ''];
+    // titulo do lead so entra se for nome de curso (nunca nome de pessoa); senao usa o Produto do contato
+    const ehCurso = t => /habilita|curso|p[oó]s|combo|mba|enferm|especializa|capacita|forma[cç][aã]o|triagem|sutura|picc|pocus|usg|diu|implanon|laser|feridas|uti|instrumenta/i.test(String(t || ''));
+    const prod = ((l._embedded && l._embedded.contacts) || []).map(c => prodDe[c.id]).find(Boolean) || '';
+    const titulo = ehCurso(l.name) ? l.name : (ehCurso(prod) ? prod : 'Curso não informado');
+    return [dataBR(l.created_at), '', '', uf, titulo, cf.REFERRER || '', 'Site Grupo Nobre | ' + tipo, cf.UTM_CAMPAIGN || ''];
   }).sort((a, b) => iso(a[0]).localeCompare(iso(b[0])) || a[0].localeCompare(b[0]));
   const porMes = {}; linhas.forEach(r => { const m = iso(r[0]).slice(0, 7); porMes[m] = (porMes[m] || 0) + 1; });
   console.log('Leads do site por mes: ' + JSON.stringify(porMes) + ' | com UF: ' + linhas.filter(r => r[3]).length);
-  const nomes = {}; linhas.forEach(r => { const k = /habilita|curso|p[oó]s|combo|mba|enferm/i.test(r[4]) ? 'parece curso' : 'outro'; nomes[k] = (nomes[k] || 0) + 1; });
+  const nomes = {}; linhas.forEach(r => { const k = r[4] === 'Curso não informado' ? 'sem curso' : 'curso'; nomes[k] = (nomes[k] || 0) + 1; });
   console.log('Titulo dos leads: ' + JSON.stringify(nomes));
   if (!linhas.length) { console.error('ABORTA: nenhum lead do site; nao mexer.'); process.exit(1); }
   if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado.'); return; }
