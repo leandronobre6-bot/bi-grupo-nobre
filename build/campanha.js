@@ -102,9 +102,35 @@ async function descobrir() {
   } catch (e) { console.log('paginas: ' + e.message); }
 }
 
+async function descobrir2() {
+  console.log('== DESCOBRIR 2: leads desde 01/11 por fonte, funil e marcas de Meta ==');
+  const since = Math.floor(new Date('2026-11-01T03:00:00Z').getTime() / 1000);
+  const pip = await kget('/api/v4/leads/pipelines'); const pn = {}; ((pip._embedded && pip._embedded.pipelines) || []).forEach(p => pn[p.id] = p.name);
+  const leads = await kall('/api/v4/leads?with=source_id&filter[created_at][from]=' + since, 'leads', 400);
+  console.log('leads criados desde 01/11: ' + leads.length);
+  const g = {}; const tagsMeta = {}; const camp = {};
+  for (const l of leads) {
+    const cf = {}; (l.custom_fields_values || []).forEach(f => cf[f.field_code || f.field_name] = (f.values && f.values[0] && f.values[0].value));
+    const tags = ((l._embedded && l._embedded.tags) || []).map(t => t.name);
+    const meta = cf.META_CAMPAIGN_ID ? 'metaID' : (tags.some(t => /^fb\d+/.test(t)) ? 'tagfb' : '-');
+    const k = (l.source_id || 'sem') + ' | ' + (pn[l.pipeline_id] || l.pipeline_id) + ' | ' + meta;
+    g[k] = (g[k] || 0) + 1;
+    if (meta !== '-') { tags.forEach(t => tagsMeta[t] = (tagsMeta[t] || 0) + 1); const c = cf.META_CAMPAIGN_ID || '(sem id)'; camp[c] = (camp[c] || 0) + 1; }
+  }
+  const top = (o, n) => JSON.stringify(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n));
+  console.log('fonte | funil | marca meta: ' + top(g, 80));
+  console.log('tags dos leads com marca meta: ' + top(tagsMeta, 40));
+  console.log('ids de campanha nos leads: ' + top(camp, 40));
+  // amostra de 1 lead por source_id (so nomes de campos e tags, sem valores pessoais)
+  const vistos = new Set();
+  for (const l of leads) { if (vistos.has(l.source_id) || vistos.size > 15) continue; vistos.add(l.source_id);
+    console.log('  source ' + l.source_id + ': campos=' + JSON.stringify((l.custom_fields_values || []).map(f => f.field_code || f.field_name)) + ' tags=' + JSON.stringify(((l._embedded && l._embedded.tags) || []).map(t => t.name)) + ' nome_do_lead_tem_formulario=' + (/form|formul/i.test(l.name || '') ? 'sim' : 'nao')); }
+}
+
 async function main() {
   if (!META || !KTOKEN) throw new Error('Faltam segredos META_TOKEN/KOMMO_TOKEN');
   console.log('== CAMPANHA == MODE=' + MODE);
-  if (MODE === 'descobrir' || MODE === 'dump') return descobrir();
+  if (MODE === 'descobrir') return descobrir();
+  if (MODE === 'descobrir2' || MODE === 'dump') return descobrir2();
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
