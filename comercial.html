@@ -1174,11 +1174,10 @@ function vAtividades(P,box){
   k.appendChild(kpi('Conversas iniciadas por clientes',nf.format(T.conv),'primeira mensagem do cliente após 12 h de silêncio'));
   k.appendChild(kpi('Respondidas em até 15 min',pct(T.conv?T.r15/T.conv:0),'por uma pessoa da equipe'));
   k.appendChild(kpi('Tempo mediano de 1ª resposta',ATV.mediana_min!=null?ATV.mediana_min.toLocaleString('pt-BR',{maximumFractionDigits:0})+' min':'–','últimos 30 dias, toda a equipe'));
-  box.appendChild(card('Atividades x resultados e SLA de primeiro atendimento','Quanto cada vendedor conversou no WhatsApp e quanto vendeu no Setti no mesmo período. Conversa = cliente escreve depois de 12 h sem mensagens; o tempo conta noites e fins de semana, e na média cada espera vale no máximo 24 h.'+cob,k,tabela([
+  box.appendChild(card('Atividades e SLA de primeiro atendimento','Quanto cada vendedor conversou no WhatsApp no período, só funil Comercial. Conversa = cliente escreve depois de 12 h sem mensagens; o tempo conta noites e fins de semana, e na média cada espera vale no máximo 24 h.'+cob,k,tabela([
     {t:'Vendedor',k:x=>x.v},{t:'Mensagens enviadas',n:1,k:x=>x.env,f:x=>nf.format(x.env)},{t:'Dias ativos',n:1,k:x=>x.dias,f:x=>nf.format(x.dias)},{t:'Conversas recebidas',n:1,k:x=>x.conv,f:x=>nf.format(x.conv)},
     {t:'Respondidas em 15 min',n:1,k:x=>x.conv?x.r15/x.conv:-1,f:x=>{if(!x.conv)return '–';const r=x.r15/x.conv;return el('span',{class:'pill '+(r>=.6?'p-ok':r>=.3?'p-warn':'p-bad'),text:pct(r)})}},
-    {t:'Em 1 hora',n:1,k:x=>x.conv?x.r60/x.conv:-1,f:x=>x.conv?pct(x.r60/x.conv):'–'},{t:'Média 1ª resposta',n:1,k:x=>x.nr?x.soma/x.nr:1e9,f:x=>x.nr?Math.round(x.soma/x.nr)+' min':'–'},
-    {t:'Vendas Setti',n:1,k:x=>x.ped,f:x=>nf.format(x.ped)},{t:'Mensagens por venda',n:1,k:x=>x.ped?x.env/x.ped:1e9,f:x=>x.ped?nf.format(Math.round(x.env/x.ped)):'–'}
+    {t:'Em 1 hora',n:1,k:x=>x.conv?x.r60/x.conv:-1,f:x=>x.conv?pct(x.r60/x.conv):'–'},{t:'Média 1ª resposta',n:1,k:x=>x.nr?x.soma/x.nr:1e9,f:x=>x.nr?Math.round(x.soma/x.nr)+' min':'–'}
   ],linhas,{sort:1})));
   const hb=el('div',{class:'chart'});
   box.appendChild(card('SLA por hora do dia','Conversas iniciadas pelo cliente em cada hora e quantas foram respondidas em até 15 minutos.',hb));
@@ -1858,7 +1857,7 @@ async function cofreEntra(senha){
   return false;
 }
 async function cofreRetoma(){if(COFRE.priv)return true;try{const s=JSON.parse(sessionStorage.getItem('gn_cofre')||'null');if(!s)return false;COFRE.priv=await crypto.subtle.importKey('pkcs8',_u8(s.k),{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);COFRE.pessoa=s.p;return true}catch(e){return false}}
-function cofreSai(){COFRE.pessoa=null;COFRE.priv=null;try{sessionStorage.removeItem('gn_cofre');sessionStorage.removeItem('gn_master')}catch(e){}}
+function cofreSai(){COFRE.pessoa=null;COFRE.priv=null;window.__PC_NOMES=null;try{window.dispatchEvent(new Event('pc-nomes'))}catch(e){}try{sessionStorage.removeItem('gn_cofre');sessionStorage.removeItem('gn_master')}catch(e){}}
 async function cofreDecifra(pac){
   const epk=await crypto.subtle.importKey('raw',_u8(pac.epk),{name:'ECDH',namedCurve:'P-256'},false,[]);
   const k=await crypto.subtle.deriveKey({name:'ECDH',public:epk},COFRE.priv,{name:'AES-GCM',length:256},false,['decrypt']);
@@ -1889,8 +1888,8 @@ const ORDEM_VEND=[
   ['1. Resultado do ciclo: quanto vendeu e quanto falta',['#kpis-topo','Plano do time hoje','Plano da semana']],
   ['2. Produtos: o que vendeu e a meta de cada um',['Mix de produtos']],
   ['3. O que fazer hoje',['Ações de hoje','Fila de atendimento prioritário','Links em aberto para cobrar']],
-  ['4. Leads e funil: de onde vem e quanto vira venda',['#funil','Funil de vendas','Funil por vendedor','Velocidade do funil','Tempo do ciclo de vendas','Leads de campanha por consultor']],
-  ['5. Atendimento: rapidez e volume de conversas',['Desenvolvimento do time','Atividades x resultados','SLA por hora do dia','Horários de maior conversão']],
+  ['4. Leads e funil: de onde vem e quanto vira venda',['#funil','Funil de vendas','Funil por vendedor','Velocidade do funil','Tempo do ciclo de vendas','Leads de campanha por consultor','Horários de maior conversão']],
+  ['5. Atendimento: rapidez e volume de conversas',['Desenvolvimento do time','Atividades e SLA','SLA por hora do dia']],
   ['6. Leads parados e perdas',['Leads parados agora','Motivos de perda','Objeções da enfermagem']],
   ['7. Investimento e retorno',['Custo dos leads e retorno','Quanto investimos em você']]];
 const FORA_VEND=['Raio-X de hoje','Melhores horários para falar','Velocidade do atendimento','Funil do WhatsApp no mês','Vendedor'];
@@ -1957,13 +1956,11 @@ function cardDesenvolvimento(soV){
     const ln=KR.filter(r=>r.v===v&&r.fu==='Comercial'&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
     return {v,env:sumI(hoje,2),envM:sumI(d30,2)/nd,conv:sumI(hoje,3),convM:sumI(d30,3)/nd,r15:sumI(hoje,4),nr:sumI(hoje,7),min:sumI(hoje,6),vd:vd.val,vp:vd.ped,vc:vc.val,mc,ln,ab:+rt[1]||0,p3:+rt[2]||0,p10:rt.length>6?+rt[6]:null,p20:rt.length>7?+rt[7]:null};
   });
-  return (card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Só o funil Comercial do Kommo: mensagens, conversas e respostas do dia, leads novos, abertos e sem retorno (03, 10 e 20 dias ou mais sem mensagem da equipe). Vendas pelo Setti (onde o dinheiro entra). Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
+  return (card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Só o funil Comercial do Kommo: mensagens, conversas e respostas do dia, leads novos, abertos e sem retorno (03, 10 e 20 dias ou mais sem mensagem da equipe). Só atendimento: vendas ganhas e perdidas ficam fora desta tabela. Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
     {t:'Consultor',k:x=>x.v},
     {t:'Enviados',n:1,k:x=>x.env,f:x=>el('span',{html:`<b>${nf.format(x.env)}</b><br><small>média ${nf.format(Math.round(x.envM))}/dia</small>`})},
     {t:'Conversas',n:1,k:x=>x.conv,f:x=>el('span',{html:`<b>${nf.format(x.conv)}</b><br><small>média ${nf.format(Math.round(x.convM))}/dia</small>`})},
     {t:'Até 15min',n:1,k:x=>x.nr?x.r15/x.nr:-1,f:x=>x.nr?el('span',{html:`<b>${pct(x.r15/x.nr)}</b><br><small>${x.nr} esperas · média ${Math.round(x.min/x.nr)} min</small>`}):'–'},
-    {t:'Venda Diária',n:1,k:x=>x.vd,f:x=>el('span',{html:`<b>${brl(x.vd)}</b><br><small>${x.vp} pedido(s)</small>`})},
-    {t:'Ciclo',n:1,k:x=>x.vc,f:x=>el('span',{html:`<b>${brl(x.vc)}</b><br><small>${x.mc?pct(x.vc/x.mc)+' da meta':'sem meta individual'}</small>`})},
     {t:'Leads Novos',n:1,k:x=>x.ln,f:x=>nf.format(x.ln)},
     {t:'Leads Abertos',n:1,k:x=>x.ab,f:x=>nf.format(x.ab)},
     {t:'03 Dias +',n:1,k:x=>x.p3,f:x=>el('span',{class:'pill '+(x.p3>50?'p-bad':x.p3?'p-warn':'p-ok'),text:nf.format(x.p3)})},
@@ -2082,6 +2079,7 @@ async function principiaCofre(){
     if(!_pcDados){const r=await fetch('data/principia_cripto.json?t='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('sem arquivo');_pcDados=await r.json()}
     const pac=_pcDados.pacotes[COFRE.pessoa];if(!pac){box.appendChild(card('Seus alunos na Principia','Nenhum aluno ligado a este acesso.'));return}
     const d=await cofreDecifra(pac);
+    window.__PC_NOMES={};(d.linhas||[]).forEach(x=>{if(x.id!=null)window.__PC_NOMES[x.id]={nome:x.nome,tel:x.tel}});window.dispatchEvent(new Event('pc-nomes'));
     const ls=(d.linhas||[]).slice().sort((a,b)=>(b.ms||0)-(a.ms||0));
     const grp=g=>({cancelado:'p-bad',efetivada:'p-ok',efetivado:'p-ok',andamento:'p-warn'}[String(g||'').toLowerCase()]||'p-mute');
     box.appendChild(card(`Alunos na Principia: ${ehMaster()?'todos os vendedores':esc(COFRE.pessoa)}`,`Painel da Principia atualizado em ${_pcDados.atualizado_painel||_pcDados.gerado}. Só quem tem a senha vê nome e telefone.`,tabela([
@@ -3174,7 +3172,8 @@ window.AGORA={"esp":{"total":75,"faixas":[4,1,3,67],"por_funil":[["Comercial",3,
 
   function desenha() {
     cabecalho();
-    var L = S.D ? S.D.linhas : [], hp = S.D ? S.D.horasParado : 24;
+    var NM = window.__PC_NOMES || null;
+    var L = (S.D ? S.D.linhas : []).map(function (l) { var nx = NM && NM[l.id]; return nx ? Object.assign({}, l, { nome: nx.nome || l.nome, tel: nx.tel || l.tel, telFmt: nx.tel || l.telFmt }) : l }), hp = S.D ? S.D.horasParado : 24;
     filtros.hidden = !S.D;
     // vendedores
     var vs = {}; L.forEach(function (l) { vs[l.vendedor || 'Sem vendedor'] = 1 });
@@ -3232,6 +3231,7 @@ window.AGORA={"esp":{"total":75,"faixas":[4,1,3,67],"por_funil":[["Comercial",3,
   function agenda() { if (pedido) return; pedido = requestAnimationFrame(function () { pedido = 0; if (!sec.hidden) desenha() }) }
   [iBusca, sVend, sStat, cPar].forEach(function (el) { el.addEventListener(el === iBusca ? 'input' : 'change', function () { S.limite = POR_VEZ; guardaFiltro(); agenda() }) });
   mais.addEventListener('click', function () { S.limite += POR_VEZ; desenha() });
+  window.addEventListener('pc-nomes', function () { agenda() });
 
   // ---------- erros ----------
   function botao(txt, fn) { var b = mk('button', 'btn', txt); b.type = 'button'; b.addEventListener('click', fn); return b }
