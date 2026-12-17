@@ -1805,9 +1805,9 @@ function cardMixSiglas(){
   if(!vs.includes('Grupo Nobre')&&(!ST.vend||ST.vend==='Grupo Nobre'))vs.push('Grupo Nobre');
   const linhas=vs.map(v=>{const o={v};cols.forEach(c=>o[c]=new Set());R.forEach(r=>{if(r.v===v&&r.s==='Fechado'&&!r.dev&&!r.hist&&r.d>=a&&r.d<=b)o[grupoDe(r.c)].add(r.p)});cols.forEach(c=>o[c]=o[c].size);return o});
   const mensal=ST.tipo==='mes'&&ST.sel!=='tudo';
-  return card(`Mix de produtos por vendedor: ${rot}`,`Unidades vendidas (pedidos fechados com o curso, sem devoluções e sem cancelados). A meta de unidades vale por ciclo e por vendedor${mensal?'; no filtro mensal ela aparece só como referência':''}. Verde: meta batida; amarelo: metade ou mais; vermelho: abaixo da metade. Período segue o filtro (mês ou ciclo; nos demais filtros, o ciclo atual).`,tabela([
+  return card(`Mix de produtos por vendedor: ${rot}`,`Unidades vendidas (pedidos fechados com o curso, sem devoluções e sem cancelados). A meta de unidades vale por ciclo e por vendedor, inclusive o Grupo Nobre${mensal?'; no filtro mensal ela aparece só como referência':''}. Verde: meta batida; amarelo: metade ou mais; vermelho: abaixo da metade. Período segue o filtro (mês ou ciclo; nos demais filtros, o ciclo atual).`,tabela([
     {t:'Vendedor',k:x=>x.v},
-    ...cols.map(c=>({t:meta[c]?`${c} (meta ${meta[c]})`:c,n:1,k:x=>x[c],f:x=>{const u=x[c],m=SEM_META.has(x.v)?0:meta[c];if(!m)return nf.format(u);const f=u/m;return el('span',{class:'pill '+(f>=1?'p-ok':f>=.5?'p-warn':'p-bad'),text:`${u} de ${m}`})}}))],linhas,{sort:1,vazio:'Sem vendas no período.'}));
+    ...cols.map(c=>({t:meta[c]?`${c} (meta ${meta[c]})`:c,n:1,k:x=>x[c],f:x=>{const u=x[c],m=meta[c];if(!m)return nf.format(u);const f=u/m;return el('span',{class:'pill '+(f>=1?'p-ok':f>=.5?'p-warn':'p-bad'),text:`${u} de ${m}`})}}))],linhas,{sort:1,vazio:'Sem vendas no período.'}));
 }
 let MIXANO_V=null;
 function cardMixAno(){
