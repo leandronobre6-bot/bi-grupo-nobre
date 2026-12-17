@@ -11,7 +11,7 @@ const path = require('path');
 const MODE = (process.env.RG_MODE || 'dump').toLowerCase();
 const TOKEN = process.env.META_TOKEN || '';
 const G = 'https://graph.facebook.com/v21.0';
-const DIAS = +(process.env.RG_DIAS || 35);
+const DIAS = +(process.env.RG_DIAS || 28);
 const HTML = path.join(__dirname, '..', 'geral.html');
 const n = x => Number(x) || 0;
 const diaBRT = ts => new Date(ts * 1000 - 3 * 3600 * 1000).toISOString().slice(0, 10);
