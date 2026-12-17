@@ -88,6 +88,7 @@ async function main() {
   M.obj.ads_mes = Object.keys(existentes).sort().map(m => existentes[m]);
   M.obj.gerado = new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
   M.obj.fonte_ads = 'API de Marketing do Meta (conta ' + ACCOUNT + ')';
+  M.obj.obs = 'Gasto mensal das contas de anúncios do Meta lido pela API de Marketing (robô do GitHub de 2 em 2 horas). Google Ads entra quando a integração for ligada.';
   lines[M.idx] = 'window.MKT=' + JSON.stringify(M.obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));
   console.log('OK: window.MKT.ads_mes atualizado (' + M.obj.ads_mes.length + ' meses). gerado=' + M.obj.gerado);

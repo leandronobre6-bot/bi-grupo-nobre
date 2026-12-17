@@ -2,7 +2,7 @@
 // Lista os pedidos FECHADOS no Setti (mes atual + N anteriores) cujo cliente NAO tem lead em
 // "Venda ganha" (status 142) nos funis de venda do Kommo. SO LEITURA: nao escreve nada no Kommo.
 // (O robo.js faz a conciliacao de fato; este bloco e o retrato do que ainda falta casar.)
-// Roda no GitHub Actions, de hora em hora. MODO (env SK_MODE): "dump" (PADRAO) | "apply".
+// Roda no GitHub Actions, de 2 em 2 horas. MODO (env SK_MODE): "dump" (PADRAO) | "apply".
 // Segredos: SETTI_KEY, KOMMO_TOKEN. REPO PUBLICO: so vendedor/pedido/data/valor/cursos; nada de cliente.
 
 const fs = require('fs');
@@ -23,6 +23,7 @@ const titulo = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.to
 function vendNome(vnRaw) {
   const vn = String(vnRaw || '').toUpperCase();
   if (vn.includes('SECRETARIA')) return null; // fora
+  if (vn.includes('ISRAEL')) return null; // administrativo, fora do BI (decisao 17/12/2026)
   if (vn.includes('JULIO') || vn.includes('LEANDRO NOBRE')) return 'Grupo Nobre';
   // reduz o nome completo do Setti ao padrao do BI: primeiro + ultimo nome
   const ts = String(vnRaw || '').trim().split(/\s+/).filter(Boolean);
@@ -121,7 +122,7 @@ async function main() {
   const carimbo = new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
   const SK = carregaBloco(lines, 'SETTI_KOMMO');
   SK.obj.rows = rows; SK.obj.gerado = carimbo; SK.obj.cols = ['vendedor', 'pedido', 'data', 'valor', 'cursos'];
-  SK.obj.regra = 'Pedidos fechados no Setti (mês atual + ' + MESES + ' anterior) cujo cliente ainda não tem lead em Venda ganha no Kommo (busca por telefone). Leitura automática pela API; o robô de conciliação resolve os casos. Secretaria fica fora.';
+  SK.obj.regra = 'Pedidos fechados no Setti (mês atual + ' + MESES + ' anterior) cujo cliente ainda não tem lead em Venda ganha no Kommo (busca por telefone). Leitura automática pela API; o robô de conciliação resolve os casos. Secretaria e administrativo ficam fora.';
   lines[SK.idx] = 'window.SETTI_KOMMO=' + JSON.stringify(SK.obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));
   console.log('OK: window.SETTI_KOMMO reescrito (' + rows.length + '). gerado=' + carimbo);

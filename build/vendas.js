@@ -18,6 +18,8 @@ const MESES = Number(process.env.MESES || 1);
 const SETTI = 'https://educacional24x7.com.br/advance4/api/v1';
 const HTML = path.join(__dirname, '..', 'comercial.html');
 
+// Pessoas fora do BI por decisao da gestao (17/12/2026): Israel e do administrativo; nenhum dado dele entra.
+const FORA_BI = /\bisrael\b/i;
 const nn = v => (v && typeof v === 'object') ? (v.nome || v.descricao || v.nm || '') : (v == null ? '' : String(v));
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const dig = s => String(s || '').replace(/\D/g, '');
@@ -53,6 +55,26 @@ async function setti(ini, fim) {
   const j = await res.json();
   return j.data || [];
 }
+
+// Consulta generica: status (ex.: "0" cancelado, "1" aberto) num periodo de um campo de data (ex.: dt_criacao).
+async function settiStatus(status, campo, ini, fim) {
+  const u = `${SETTI}/educacional/pacotescurso/listar?cod_unidade=1&status=${status}&${campo}_ini=${ini}&${campo}_fim=${fim}`;
+  const res = await fetch(u, { headers: { 'X-Api-Key': SETTI_KEY } });
+  if (!res.ok) throw new Error('Setti HTTP ' + res.status + ' (status=' + status + ')');
+  const j = await res.json();
+  return j.data || [];
+}
+// janelas anuais (m/d/Y) de um ano inicial ate hoje
+function anos(desde) {
+  const out = []; const hoje = new Date();
+  for (let y = desde; y <= hoje.getFullYear(); y++) out.push({ ini: `01/01/${y}`, fim: y === hoje.getFullYear() ? `${String(hoje.getMonth() + 1).padStart(2, '0')}/${String(hoje.getDate()).padStart(2, '0')}/${y}` : `12/31/${y}`, y });
+  return out;
+}
+const STATUS_EXTRA = [ // pedidos que NAO sao fechados, lidos pela data de criacao do pedido (link gerado)
+  { cod: '0', nome: 'Cancelado' },
+  { cod: '1', nome: 'Aberto' },
+];
+const EXTRA_DESDE = Number(process.env.EXTRA_DESDE || 2018);
 
 // data ISO (YYYY-MM-DD) a partir do dt_fechamento do Setti (aceita d/m/Y, Y-m-d, ou com hora)
 function isoData(s) {
@@ -109,7 +131,7 @@ async function main() {
   const janelas = janela(MESES);
   const mesesSet = new Set(janelas.map(j => j.ym));
   const novas = [];
-  let totPedidos = 0, totItens = 0;
+  let totPedidos = 0, totItens = 0, foraBI = 0;
   let amostraKeys = null;
   for (const j of janelas) {
     const pedidos = await setti(j.ini, j.fim);
@@ -122,8 +144,14 @@ async function main() {
       const ano = data.slice(0, 4) || String(new Date().getFullYear());
       const uf = pedidoUF(comp), cidade = pedidoCidade(comp);
       const cond = nn(p.condicao_pagamento), forma = nn(p.forma_pagamento);
-      const vend = normVendedor(nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor), vendBase);
+      const vendApi = nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor);
+      if (FORA_BI.test(vendApi)) { foraBI++; continue; }
+      const vend = normVendedor(vendApi, vendBase);
       const itens = p.itens || [];
+      montaLinhas(p, data, vend, uf, cidade, cond, forma, 'Fechado', itens);
+    }
+  }
+  function montaLinhas(p, data, vend, uf, cidade, cond, forma, statusNome, itens) {
       itens.forEach((it, i) => {
         totItens++;
         const vlCurso = r2(it.vl_curso), vlAcr = r2(it.vl_acrescimo);
@@ -134,7 +162,7 @@ async function main() {
         row[ci.vendedor] = dim('vendedor', vend);
         row[ci.curso] = dim('curso', nn(it.curso));
         row[ci.natureza] = dim('natureza', nn(it.natureza));
-        row[ci.status] = dim('status', 'Fechado');
+        row[ci.status] = dim('status', statusNome);
         row[ci.condicao] = dim('condicao', cond);
         row[ci.forma] = dim('forma', forma);
         row[ci.uf] = dim('uf', uf);
@@ -147,8 +175,37 @@ async function main() {
         row[ci.matricula] = matr;
         novas.push(row);
       });
-    }
   }
+
+  // 1b) cancelados e em aberto (status 0 e 1), por data de criacao, desde EXTRA_DESDE
+  const extras = []; const extraOk = {}; const extraCont = {};
+  {
+    const salva = novas.length;
+    for (const st of STATUS_EXTRA) {
+      let n = 0, ok = true; const vistos = new Set();
+      for (const a of anos(EXTRA_DESDE)) {
+        let ps;
+        try { ps = await settiStatus(st.cod, 'dt_criacao', a.ini, a.fim); }
+        catch (e) { console.log(`ATENCAO ${st.nome} ${a.y}: ${e.message}`); ok = false; break; }
+        for (const p of ps) {
+          if (String(p.status) !== st.cod) continue; // a API devolveu outro status: ignora
+          const k = String(p.num_pedido || p.cod_pedido); if (vistos.has(k)) continue; vistos.add(k);
+          const vendApi = nn(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor);
+          if (FORA_BI.test(vendApi)) continue;
+          const comp = p.comprador || {};
+          const data = isoData(p.dt_criacao);
+          if (!data) continue;
+          montaLinhas(p, data, normVendedor(vendApi, vendBase), pedidoUF(comp), pedidoCidade(comp), nn(p.condicao_pagamento), nn(p.forma_pagamento), st.nome, p.itens || []);
+          n++;
+        }
+        if (a.y === new Date().getFullYear()) { const st2 = {}; ps.forEach(p => { st2[p.status + ':' + nn(p.ds_status)] = (st2[p.status + ':' + nn(p.ds_status)] || 0) + 1; }); console.log(`  ${st.nome} ${a.y}: a API devolveu ${ps.length} pedidos, status ${JSON.stringify(st2)}`); }
+      }
+      extraOk[st.nome] = ok; extraCont[st.nome] = n;
+      console.log(`Setti ${st.nome} (status ${st.cod}, criacao desde ${EXTRA_DESDE}): ${n} pedidos ${ok ? '' : '(FALHOU, mantem os antigos)'}`);
+    }
+    extras.push(...novas.splice(salva));
+  }
+  if (foraBI) console.log('Pedidos de pessoas fora do BI (administrativo) ignorados: ' + foraBI);
   console.log(`Puxado: ${totPedidos} pedidos / ${totItens} itens na janela [${[...mesesSet].join(', ')}]`);
   console.log('Campos do PEDIDO:', JSON.stringify(amostraKeys && amostraKeys.pedido));
   console.log('Campos do COMPRADOR:', JSON.stringify(amostraKeys && amostraKeys.comprador));
@@ -156,8 +213,23 @@ async function main() {
   console.log('Campos do ITEM:', JSON.stringify(amostraKeys && amostraKeys.item));
 
   // 2) separa as linhas antigas: mantem as de FORA da janela; as de DENTRO serao substituidas
-  const antigasForaJanela = obj.rows.filter(r => !mesesSet.has(String(r[ci.data]).slice(0, 7)));
-  const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)));
+  const ehForaBI = r => FORA_BI.test(String(obj.dims.vendedor[r[ci.vendedor]] || ''));
+  const removidas = obj.rows.filter(ehForaBI).length;
+  if (removidas) console.log('Linhas antigas de pessoas fora do BI que serao apagadas: ' + removidas);
+  // linhas FECHADAS (ou outro status nao lido) fora da janela ficam; as da janela sao trocadas pela API.
+  // Cancelados e em aberto: trocados por inteiro quando a leitura deles deu certo e veio num volume plausivel.
+  const nomeStatus = r => String(obj.dims.status[r[ci.status]] || '');
+  const trocaExtra = {};
+  for (const st of STATUS_EXTRA) {
+    const antes = new Set(obj.rows.filter(r => nomeStatus(r) === st.nome && !ehForaBI(r)).map(r => String(r[ci.pedido]))).size;
+    const agoraN = extraCont[st.nome] || 0;
+    trocaExtra[st.nome] = !!extraOk[st.nome] && (st.nome === 'Aberto' || agoraN >= Math.floor(antes * 0.5));
+    console.log(`${st.nome}: antes ${antes} pedidos no BI, agora ${agoraN} na API -> ${trocaExtra[st.nome] ? 'TROCA' : 'MANTEM os antigos'}`);
+  }
+  const ehExtraTrocado = r => trocaExtra[nomeStatus(r)] === true;
+  const antigasForaJanela = obj.rows.filter(r => !ehForaBI(r) && !ehExtraTrocado(r) && !(mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado'));
+  const extrasValidos = extras.filter(r => trocaExtra[nomeStatus(r)] === true);
+  const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado');
   console.log(`Linhas atuais: ${obj.rows.length} | fora da janela (preservadas): ${antigasForaJanela.length} | dentro (serao trocadas): ${antigasDentro.length}`);
 
   // 3) CONFERENCIA por PEDIDO (soma de todos os itens), que e o jeito certo com pedidos multi-item
@@ -194,14 +266,15 @@ async function main() {
   }
 
   // 4) APPLY: monta o novo objeto preservando tudo, troca so as linhas da janela
-  obj.rows = antigasForaJanela.concat(novas).sort((a, b) => String(a[ci.data]).localeCompare(String(b[ci.data])));
+  obj.rows = antigasForaJanela.concat(novas, extrasValidos).sort((a, b) => String(a[ci.data]).localeCompare(String(b[ci.data])));
   const agora = new Date();
   const br = new Date(agora.getTime() - 3 * 3600 * 1000); // BRT ~ UTC-3
   const carimbo = br.toISOString().replace('T', ' ').slice(0, 19);
   obj.gerado = carimbo;
   obj.atualizado = carimbo.replace(' ', 'T'); // horario de Brasilia (o cabecalho fatia direto, sem converter fuso)
   obj.conferido_ate = carimbo.slice(0, 10); // ate que dia conferimos no Setti (hoje), mesmo que nao tenha venda nova no dia
-  obj.fonte = 'API Setti Advance (GitHub Actions, de hora em hora): mes atual + ' + MESES + ' anterior(es) por data de fechamento, Status Fechado. Historico anterior preservado.';
+  obj.fonte = 'API Setti Advance (GitHub Actions, de 2 em 2 horas): mes atual + ' + MESES + ' anterior(es) por data de fechamento, Status Fechado; cancelados e em aberto pela data de criacao. Historico anterior preservado.';
+  if (trocaExtra.Cancelado) obj.cancelados = { fonte: 'API Setti Advance: pedidos com status Cancelado, pela data de criacao, desde ' + EXTRA_DESDE + ' (robô do GitHub de 2 em 2 horas)', pedidos: extraCont.Cancelado, conferido: carimbo.slice(0, 16) };
   obj.exportacao = { pedidos: totPedidos, itens: totItens, janela: [...mesesSet].join(', '), fonte: 'API Setti Advance direta (runner GitHub), ' + carimbo + ' BRT' };
 
   // trava de formato: precisa ter rows nao-vazio e o campo gerado

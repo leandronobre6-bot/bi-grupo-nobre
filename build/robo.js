@@ -26,8 +26,13 @@ function sellerId(vn) {
   if (vn.includes('GUSTAVO')) return 14450515;
   if (vn.includes('JULIO') || vn.includes('LEANDRO NOBRE')) return 14254259; // Grupo Nobre
   if (vn.includes('SECRETARIA')) return 0; // excluir
+  if (vn.includes('ISRAEL')) return 0; // administrativo, fora do BI e da conciliacao (decisao 17/12/2026)
+  // demais vendedores: casa pelo nome com os usuarios do Kommo (ex.: Matheus, que saiu, mas as vendas dele continuam valendo)
+  const ts = vn.split(/\s+/).filter(t => t.length > 2);
+  for (const [id, nome] of USERS) { const un = nome.toUpperCase(); if (ts.length && un.split(/\s+/).filter(Boolean).every(t => ts.includes(t))) return id; }
   return -1;
 }
+let USERS = []; // [id, nome] dos usuarios do Kommo
 const dg = s => String(s || '').replace(/\D/g, '');
 const nn = n => (n && (n.nome || n.descricao)) || String(n);
 
@@ -68,6 +73,8 @@ async function main() {
   if (!SETTI_KEY || !KOMMO_TOKEN) throw new Error('Faltam segredos SETTI_KEY/KOMMO_TOKEN');
   console.log('== Robo conciliacao Setti->Kommo == DRY_RUN=' + DRY);
   const MESES = Number(process.env.MESES || 1); // 1 = mes atual + 1 anterior
+  { const u = await kget('/api/v4/users?limit=250'); USERS = ((u._embedded && u._embedded.users) || []).map(x => [x.id, String(x.name || '')]).filter(x => x[1]); console.log('Usuarios do Kommo lidos: ' + USERS.length); }
+  const semVend = {};
   // 1) junta vendas fechadas do Setti por cliente (telefone), valor certo
   const byPhone = {};
   for (const [ini, fim] of janela(MESES)) {
@@ -78,7 +85,8 @@ async function main() {
       const fone = dg(comp.celular || comp.telefone); const l8 = fone.length >= 8 ? fone.slice(-8) : fone;
       if (!l8) continue;
       const vn = (p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor)) || '';
-      const sid = sellerId(vn); if (sid === 0 || sid === -1) continue; // Secretaria ou desconhecido
+      const sid = sellerId(vn); if (sid === 0) continue; // Secretaria / administrativo
+      if (sid === -1) { semVend[vn] = (semVend[vn] || 0) + 1; continue; } // vendedor sem usuario no Kommo
       const ehPos = (p.itens || []).some(it => /p[oó]s/i.test(nn(it.natureza)));
       const val = ehPos ? Math.round(p.vl_matricula || 0) : Math.round(p.vl_pedido || 0);
       if (!byPhone[l8]) byPhone[l8] = { nome: comp.nome || '', fone, sid, val: 0 };
@@ -86,6 +94,7 @@ async function main() {
     }
   }
   const clientes = Object.values(byPhone);
+  if (Object.keys(semVend).length) console.log('ATENCAO vendedores do Setti sem usuario no Kommo (nao conciliados): ' + JSON.stringify(semVend));
   console.log(`Clientes fechados no Setti na janela: ${clientes.length}`);
 
   // 2) para cada cliente, concilia no Kommo

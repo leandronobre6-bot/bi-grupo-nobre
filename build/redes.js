@@ -109,7 +109,7 @@ async function main() {
   obj.gerado = carimbo;
   obj.canais = novos;
   obj.serie = serie;
-  obj.fonte = 'APIs oficiais gratuitas das redes (GitHub Actions, de hora em hora). YouTube: YouTube Data API v3. Instagram/Facebook: Meta Graph API (usuario do sistema). Historico anterior preservado.';
+  obj.fonte = 'APIs oficiais gratuitas das redes (GitHub Actions, de 2 em 2 horas). YouTube: YouTube Data API v3. Instagram/Facebook: Meta Graph API (usuario do sistema). Historico anterior preservado.';
   lines[idx] = 'window.REDES=' + JSON.stringify(obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));
   console.log(`OK: window.REDES reescrito. canais=${novos.length} serie=${serie.length}. gerado=${carimbo}`);

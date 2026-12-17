@@ -1,7 +1,7 @@
 // build/comercial_ops.js - Reconstrói os blocos operacionais do comercial.html pela API do Kommo:
 //   window.FILA   (fila de leads abertos + SLA): rows de leads abertos parados, por vendedor/funil/etapa.
 //   window.RETORNO (follow-up): por vendedor, leads ativos e quantos sem retorno ha 3/6/15/25 dias.
-// Roda no GitHub Actions, de hora em hora, SEM Windsor/Drive/Claude.
+// Roda no GitHub Actions, de 2 em 2 horas, SEM Windsor/Drive/Claude.
 // MODO (env OPS_MODE): "dump" (PADRAO: so mostra, NAO altera) | "apply" (reescreve os blocos).
 // Segredo: KOMMO_TOKEN. "Parado"/"sem retorno" medidos por updated_at do lead (mesmo criterio do bloco atual).
 // REPO PUBLICO: o log e publico. So numeros e nomes de vendedor/funil; NUNCA nome/telefone de cliente.

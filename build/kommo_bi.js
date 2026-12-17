@@ -159,7 +159,7 @@ async function main() {
   const carimbo = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10); // hoje BRT YYYY-MM-DD
   obj.rows = preservadas.concat(novasRows).sort((a, b) => (a[0] + a[1] + a[2]).localeCompare(b[0] + b[1] + b[2]));
   obj.gerado = carimbo;
-  obj.fonte = 'Kommo (gruponobre.kommo.com), API oficial (GitHub Actions, de hora em hora). Funis: ' + FUNIS_BI.join(', ') + '. Historico anterior preservado.';
+  obj.fonte = 'Kommo (gruponobre.kommo.com), API oficial (GitHub Actions, de 2 em 2 horas). Funis: ' + FUNIS_BI.join(', ') + '. Historico anterior preservado.';
   if (!Array.isArray(obj.rows) || obj.rows.length < 50) { console.error('ABORTA: bloco novo suspeito (rows<50).'); process.exit(1); }
   lines[idx] = 'window.KOMMO=' + JSON.stringify(obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));

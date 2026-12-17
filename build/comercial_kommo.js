@@ -1,5 +1,5 @@
 // build/comercial_kommo.js - Reconstrói os blocos KF (funil), KV (vendedor) e KO (origem) do
-// data/comercial.json DIRETO pela API oficial do Kommo. Roda no GitHub Actions, de hora em hora,
+// data/comercial.json DIRETO pela API oficial do Kommo. Roda no GitHub Actions, de 2 em 2 horas,
 // SEM Windsor, SEM Google Drive e SEM depender do Claude ou de computador ligado.
 //
 // MODO (env COMERCIAL_KOMMO_MODE): "dump" (PADRAO: so mostra os numeros, NAO altera o BI) | "apply" (grava).

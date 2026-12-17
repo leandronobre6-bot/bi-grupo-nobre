@@ -1,8 +1,8 @@
 // build/pperdas.js - Reconstrói window.PPERDAS (propostas do Principia sem efetivação) do comercial.html,
-// lendo o bloco PAINEL ja anonimizado de data/comercial.json (atualizado de hora em hora pela tarefa do
+// lendo o bloco PAINEL ja anonimizado de data/comercial.json (atualizado de 2 em 2 horas pela tarefa do
 // Principia). Propostas "sem efetivacao" = grupo != aprovado (carrinho, cancelado, aguardando, negado).
 // Preserva os meses historicos que o PAINEL nao cobre e recalcula os meses presentes no PAINEL.
-// Roda no GitHub Actions, de hora em hora, SEM segredo (so le arquivos do repo). MODO (env PPERDAS_MODE).
+// Roda no GitHub Actions, de 2 em 2 horas, SEM segredo (so le arquivos do repo). MODO (env PPERDAS_MODE).
 // REPO PUBLICO: PAINEL ja vem sem nome/telefone; aqui so saem numeros agregados por mes/vendedor/area.
 
 const fs = require('fs');

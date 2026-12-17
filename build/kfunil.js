@@ -1,7 +1,7 @@
 // build/kfunil.js - Reconstrói window.KFUNIL (análise de funil por etapa) do comercial.html pela API do Kommo.
 // Dimensões: funil (conversão por nível), perdas (motivos), origem, horario, parados, ciclo, velocidade, icp.
 // Base: leads dos funis de venda criados nos últimos DIAS dias (padrão 220 ~ desde maio), estado atual + datas.
-// Roda no GitHub Actions, de hora em hora. MODO (env KF_MODE): "dump" (PADRAO) | "apply". Segredo: KOMMO_TOKEN.
+// Roda no GitHub Actions, de 2 em 2 horas. MODO (env KF_MODE): "dump" (PADRAO) | "apply". Segredo: KOMMO_TOKEN.
 // REPO PUBLICO: so numeros, nomes de vendedor/funil/etapa/origem/motivo; NUNCA nome/telefone/texto de cliente.
 
 const fs = require('fs');

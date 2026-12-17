@@ -1,6 +1,6 @@
 // build/comercial_ativ.js - Reconstrói window.ATIV (atividade/tempo de resposta por vendedor/dia) e
 // window.INDIC (indicacoes: pedidas/conseguidas) do comercial.html pela API de EVENTS do Kommo
-// (outgoing_chat_message / incoming_chat_message). Roda no GitHub Actions, de hora em hora, sem Claude.
+// (outgoing_chat_message / incoming_chat_message). Roda no GitHub Actions, de 2 em 2 horas, sem Claude.
 // MODO (env ATIV_MODE): "dump" (PADRAO: so mostra) | "apply" (reescreve os blocos).
 // Segredo: KOMMO_TOKEN. REPO PUBLICO: so numeros e nomes de vendedor; NUNCA texto/telefone de cliente no bloco.
 

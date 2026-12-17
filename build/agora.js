@@ -3,7 +3,7 @@
 //            humana, por faixa de tempo (<1h, 1-4h, 4-12h, >12h), por funil e por vendedor.
 //   A.nov  = entradas de hoje: leads criados no Kommo desde 00h (BRT), por funil, hora e origem.
 //   A.site = pedidos de "Ver preco" de origem site criados hoje (aproximado pela origem do lead no Kommo).
-// Roda no GitHub Actions, de hora em hora, SEM Windsor/Drive/Claude.
+// Roda no GitHub Actions, de 2 em 2 horas, SEM Windsor/Drive/Claude.
 // MODO (env AGORA_MODE): "dump" (PADRAO) | "apply". Segredo: KOMMO_TOKEN.
 // REPO PUBLICO: so numeros e nomes de vendedor/funil/origem; NUNCA nome/telefone/texto de cliente.
 
