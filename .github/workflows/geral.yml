@@ -1,0 +1,41 @@
+name: Robo BI Geral (diretoria)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir | apply = atualizar"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "55 */2 * * *"   # de 2 em 2h, depois dos robos de vendas, Kommo e marketing
+permissions:
+  contents: write
+concurrency:
+  group: robo-geral
+  cancel-in-progress: false
+jobs:
+  geral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir window.BI do geral.html
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          GERAL_MODE: ${{ github.event.inputs.mode || vars.GERAL_MODE || 'apply' }}
+        run: node build/geral.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.GERAL_MODE || 'apply') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js geral.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add geral.html data/version.json
+          git commit -m "Atualiza BI Geral (window.BI, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou apos retries"; exit 1
