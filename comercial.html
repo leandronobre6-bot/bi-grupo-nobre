@@ -189,8 +189,8 @@ nav.tabs button{padding:5px 12px!important;font-size:.88rem}
   <div class="filters" id="filtros" role="group" aria-label="Filtros">
     <div class="f"><label for="fTipo">Período</label>
       <select id="fTipo">
+        <option value="ciclo">Ciclo</option>
         <option value="mes">Mês (01 a 31)</option>
-        <option value="ciclo">Ciclo (15 a 14)</option>
         <option value="semana">Semana (seg a dom)</option>
         <option value="ano">Ano</option>
         <option value="livre">Datas livres</option>
@@ -421,7 +421,7 @@ const qRange=q=>{const ym=q.slice(0,7);return q.endsWith('A')?[ym+'-01',ym+'-14'
 KR.forEach(r=>{[r.a,r.b]=qRange(r.q)});
 
 // ---------- estado ----------
-const ST={tipo:'mes',sel:null,de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',view:'home',funil:'todos'};
+const ST={tipo:'ciclo',sel:null,de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',view:'home',funil:'todos'};
 let METAS=[];let db=null;let sample=null;let podeEditar=null;let INDMAN=[];
 
 // ---------- opções de período ----------
@@ -486,6 +486,7 @@ function metaDe(vend,prod){
   const ms=metasDo(ST.tipo,ST.sel);
   const exata=ms.find(m=>(m.vendedor||'')===(vend||'')&&(m.produto||'')===(prod||''));
   if(exata)return {valor:+exata.valor||0,pedidos:+exata.pedidos||0,origem:'cadastrada'};
+  if(!vend&&!prod&&(ST.tipo==='mes'||ST.tipo==='ciclo'))return {valor:META_GLOBAL_TIME,pedidos:0,origem:'meta global do time'};
   if(!vend&&!prod){const vs=ms.filter(m=>m.vendedor&&!m.produto);if(vs.length)return {valor:vs.reduce((s,m)=>s+(+m.valor||0),0),pedidos:vs.reduce((s,m)=>s+(+m.pedidos||0),0),origem:'soma das metas dos vendedores'}}
   return metaPadrao(vend,prod);
 }
@@ -2007,7 +2008,7 @@ function init(){
    const top=vendidos.filter(c=>!ehPos(c)&&!naoCurso(c)).sort(ord).slice(0,10);const pos=vendidos.filter(c=>ehPos(c)).sort(ord);
    const usados=new Set([...top,...pos]);const resto=DM.curso.filter(c=>!usados.has(c)).sort((a,b)=>a.localeCompare(b,'pt'));
    [['Cursos em comercialização',top],['Pós e MBA em comercialização',pos],['Demais produtos (A a Z)',resto]].forEach(([l,cs])=>{if(!cs.length)return;const g=document.createElement('optgroup');g.label=l;cs.forEach(c=>g.appendChild(new Option(c,c)));fp.appendChild(g)})}
-  ST.sel=atual('mes');encheSel();
+  ST.sel=atual('ciclo');encheSel();
   const ap=$('#fApply');const marca=()=>{ap.classList.add('pend');ap.textContent='Aplicar filtros ✓'};ap.addEventListener('click',()=>{ap.classList.remove('pend');ap.textContent='Aplicar';render()});
   $('#fTipo').addEventListener('change',e=>{ST.tipo=e.target.value;ST.sel=null;encheSel();marca()});
   $('#fSel').addEventListener('change',e=>{ST.sel=e.target.value;marca()});
@@ -2016,7 +2017,7 @@ function init(){
   $('#fProd').addEventListener('change',e=>{ST.prod=e.target.value;marca()});
   $('#fStatus').addEventListener('change',e=>{ST.status=e.target.value;marca()});
   const fn=$('#fNat');fn.appendChild(new Option('Todas (sem pós)',''));DM.natureza.forEach(n=>fn.appendChild(new Option(n,n)));fn.addEventListener('change',e=>{ST.nat=e.target.value;marca()});
-  $('#fReset').addEventListener('click',()=>{Object.assign(ST,{tipo:'mes',sel:atual('mes'),de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',funil:'todos'});$('#fTipo').value='mes';$('#fNat').value='';$('#fVend').value='';$('#fProd').value='';$('#fStatus').value='Fechado';encheSel();render()});
+  $('#fReset').addEventListener('click',()=>{Object.assign(ST,{tipo:'ciclo',sel:atual('ciclo'),de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',funil:'todos'});$('#fTipo').value='ciclo';$('#fNat').value='';$('#fVend').value='';$('#fProd').value='';$('#fStatus').value='Fechado';encheSel();render()});
   document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ST.view=b.dataset.v;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));render()}));
   const h=location.hash.slice(1);if(VIEWS[h]){ST.view=h;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===h?'true':'false'))}
   let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,200)});
