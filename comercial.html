@@ -1433,7 +1433,7 @@ function vPlano(P,box){
       {t:'Leads mês',n:1,k:x=>x.LM[0],f:x=>nf.format(x.LM[0])},{t:'Fechou dos leads (mês)',n:1,k:x=>x.LM[0]?x.LM[1]/x.LM[0]:-1,f:x=>`${nf.format(x.LM[1])} (${x.LM[0]?pct(x.LM[1]/x.LM[0]):'–'})`},
       {t:'Leads ciclo',n:1,k:x=>x.LC[0],f:x=>nf.format(x.LC[0])},{t:'Fechou dos leads (ciclo)',n:1,k:x=>x.LC[0]?x.LC[1]/x.LC[0]:-1,f:x=>`${nf.format(x.LC[1])} (${x.LC[0]?pct(x.LC[1]/x.LC[0]):'–'})`},{t:'% meta do mês',n:1,k:x=>x.M.mes.val/x.M.meta.valor,f:x=>pill(x.M)},
       {t:'Ativos no Comercial',n:1,k:x=>(retV(x.v)||[0,0])[1],f:x=>{const r=retV(x.v);return r?nf.format(r[1]):'–'}},{t:'Sem retorno 3+ / 6+ / 15+ / 25+ dias',n:1,k:x=>(retV(x.v)||[0,0,0])[2],f:x=>{const r=retV(x.v);return r?`${nf.format(r[2])} / ${nf.format(r[3])} / ${nf.format(r[4])} / ${nf.format(r[5])}`:'–'}},
-      {t:'Indicações pedidas / conseguidas',n:1,k:x=>(indV(x.v)||[0,0])[1],f:x=>{const r=indV(x.v);return r?`${nf.format(r[1])} / ${nf.format(r[2])}`:'–'}},
+      {t:'Indicações recebidas',n:1,k:x=>(indV(x.v)||[0,0,0])[2],f:x=>{const r=indV(x.v);return r?nf.format(r[2]):'–'}},
       {t:'Total do ciclo',n:1,k:x=>x.mes.val,f:x=>brl(x.mes.val)},{t:'% meta do ciclo',n:1,k:x=>x.mes.val/x.meta.valor,f:x=>pill(x)},
       {t:'Falta por dia (ciclo)',n:1,k:x=>x.porDia,f:x=>x.falta?brl(x.porDia):'ciclo batido'},{t:'Vendas por dia (ciclo)',n:1,k:x=>x.pedDia,f:x=>x.falta?nf.format(Math.max(1,Math.ceil(x.pedDia))):'–'},
       {t:'Vendas 48 h',n:1,k:x=>x.h48.val,f:x=>`${brl(x.h48.val)} (${nf.format(x.h48.ped)})`},
@@ -1454,7 +1454,7 @@ function vPlano(P,box){
    k.appendChild(kpi('Leads recebidos no mês',nf.format(lm[0]),`fechou ${nf.format(lm[1])} desses leads (${lm[0]?pct(lm[1]/lm[0]):'–'})`));
    k.appendChild(kpi('Leads recebidos no ciclo',nf.format(lc[0]),`fechou ${nf.format(lc[1])} desses leads (${lc[0]?pct(lc[1]/lc[0]):'–'})`));}
   {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 3+ dias · ${nf.format(r[3])} há 6+ · ${nf.format(r[4])} há 15+ · ${nf.format(r[5])} há 25+`:'aparece depois da coleta da noite'));
-   const i=indV(x.v);k.appendChild(kpi('Indicações no mês',i?`${nf.format(i[1])} pedidas`:'–',i?`${nf.format(i[2])} conseguidas desde ${fD(window.INDIC.desde)}`:'aparece depois da coleta da noite'));}
+   const i=indV(x.v);k.appendChild(kpi('Indicações recebidas',i?nf.format(i[2]):'–',i?`leads que chegaram indicados desde ${fD(window.INDIC.desde)}`:'aparece depois da próxima coleta'));}
   box.appendChild(k);
   roiIndivView(x,box);
   vPlano2(x,box);

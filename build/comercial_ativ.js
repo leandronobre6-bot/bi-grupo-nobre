@@ -18,7 +18,7 @@ const titulo = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.to
 const ALIAS = [{ tem: ['matheus'], nome: 'Matheus Gato' }];
 function normVend(apiName) {
   const at = new Set(toks(apiName));
-  if (at.size === 0) return 'Sem responsável';
+  if (at.size === 0 || at.has('israel')) return 'Sem responsável'; // Israel (administrativo) fica fora do BI
   if (at.has('julio') || (at.has('leandro') && at.has('nobre'))) return 'Grupo Nobre';
   for (const a of ALIAS) if (a.tem.every(t => at.has(t))) return a.nome;
   return titulo(apiName);
@@ -182,6 +182,33 @@ async function main() {
     }
     if (ns.length < 250) break;
   }
+  // INDIC (2): leads criados no periodo cuja ORIGEM (campo Origem/Fonte/Canal) ou etiqueta diz "Indicação".
+  // E o que o vendedor marca no Kommo quando o lead veio indicado; conta por vendedor responsavel.
+  let indLeads = 0;
+  try {
+    const cj = await kget('/api/v4/leads/custom_fields?limit=250');
+    const cfs = ((cj._embedded && cj._embedded.custom_fields) || []).filter(c => /origem|fonte|canal|source|indica/i.test(c.name || ''));
+    const ids = new Set(cfs.map(c => c.id));
+    for (let p = 1; p <= 400; p++) {
+      let j;
+      try { j = await kget(`/api/v4/leads?filter[created_at][from]=${from}&with=tags&page=${p}&limit=250`); }
+      catch (e) { console.log('  leads (indicacao) parou na pag ' + p + ' (' + (e && e.message) + ')'); break; }
+      const ls = (j._embedded && j._embedded.leads) || [];
+      for (const l of ls) {
+        let ind = ((l._embedded && l._embedded.tags) || []).some(t => /indica/i.test(t.name || ''));
+        if (!ind) for (const f of (l.custom_fields_values || [])) {
+          if (!ids.has(f.field_id)) continue;
+          if ((f.values || []).some(v => /indica/i.test(String(v && (v.value != null ? v.value : v))))) { ind = true; break; }
+        }
+        if (!ind) continue;
+        const vend = normVend(users[l.responsible_user_id] || '');
+        if (!vend || NAO_VEND.has(vend)) continue;
+        (indPorVend[vend] = indPorVend[vend] || new Set()).add(l.id); indLeads++;
+      }
+      if (ls.length < 250) break;
+    }
+  } catch (e) { console.log('  indicacao por origem falhou: ' + (e && e.message)); }
+  console.log('INDIC por origem/etiqueta "Indicação": ' + indLeads + ' leads');
   const indRows = Object.keys(indPorVend).map(v => [v, 0, indPorVend[v].size]).sort((a, b) => b[2] - a[2]);
   const indTotal = indRows.reduce((s, r) => s + r[2], 0);
 
@@ -209,7 +236,7 @@ async function main() {
     const I = carregaBloco(lines, 'INDIC');
     I.obj.desde = desde; I.obj.rows = indRows; I.obj.gerado = carimbo;
     I.obj.cols = ['vendedor', 'pedidas', 'conseguidas'];
-    I.obj.obs = 'Automatico (API Kommo): o robozinho do Kommo marca o lead quando o cliente cita indicacao na conversa; conta indicacoes por vendedor desde ' + desde + '. Enquanto o robozinho nao estiver em todas as colunas do funil, so conta as colunas ja cobertas.';
+    I.obj.obs = 'Automatico (API Kommo): conta os leads que chegaram por indicação (origem ou etiqueta "Indicação" no Kommo, e a marca do robozinho na conversa) por vendedor desde ' + desde + '.';
     lines[I.idx] = 'window.INDIC=' + JSON.stringify(I.obj) + ';';
   }
   fs.writeFileSync(HTML, lines.join('\n'));
