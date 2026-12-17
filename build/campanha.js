@@ -127,10 +127,174 @@ async function descobrir2() {
     console.log('  source ' + l.source_id + ': campos=' + JSON.stringify((l.custom_fields_values || []).map(f => f.field_code || f.field_name)) + ' tags=' + JSON.stringify(((l._embedded && l._embedded.tags) || []).map(t => t.name)) + ' nome_do_lead_tem_formulario=' + (/form|formul/i.test(l.name || '') ? 'sim' : 'nao')); }
 }
 
+// ---------------- APPLY ----------------
+const DESDE = process.env.CAMP_DESDE || '2026-10-01';
+const toks = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
+const titulo = x => String(x || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+function normVend(n) {
+  const at = new Set(toks(n)); if (!at.size) return 'Sem responsável';
+  if (at.has('julio') || (at.has('leandro') && at.has('nobre'))) return 'Grupo Nobre';
+  if (at.has('matheus')) return 'Matheus Gato';
+  return titulo(n);
+}
+const nomeV = v => (v && typeof v === 'object') ? (v.nome || v.descricao || '') : String(v || '');
+function isoData(x) { x = String(x || '').trim(); let m = x.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = x.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`; return x.slice(0, 10); }
+const mdY = d => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+function meses(desde) { const out = []; let y = +desde.slice(0, 4), m = +desde.slice(5, 7); const h = hojeISO(); while (`${y}-${String(m).padStart(2, '0')}` <= h.slice(0, 7)) { const ini = `${y}-${String(m).padStart(2, '0')}-01`; const fimD = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); out.push([ini, fimD > h ? h : fimD]); m++; if (m > 12) { m = 1; y++; } } return out; }
+
+async function metaDados() {
+  const camps = {}; const dia = {}; const formCamp = {};
+  for (const c of CONTAS) {
+    // campanhas (nome, objetivo, situacao)
+    let url = `/${c}/campaigns?fields=id,name,objective,effective_status,start_time&limit=200`;
+    for (let g = 0; url && g < 20; g++) { const j = await graph(url); (j.data || []).forEach(x => camps[x.id] = [x.name, x.objective, x.effective_status, String(x.start_time || '').slice(0, 10)]); url = j.paging && j.paging.next || null; }
+    // formulario de cadastro -> campanha (pelo criativo dos anuncios)
+    url = `/${c}/ads?fields=campaign_id,creative{object_story_spec,asset_feed_spec}&limit=100`;
+    for (let g = 0; url && g < 30; g++) { const j = await graph(url); (j.data || []).forEach(a => { const m = JSON.stringify(a.creative || {}).match(/lead_gen_form_id"?\s*:\s*"?(\d+)/); if (m) formCamp[m[1]] = a.campaign_id; }); url = j.paging && j.paging.next || null; }
+    // gasto e resultados por dia e campanha
+    url = `/${c}/insights?level=campaign&time_increment=1&fields=campaign_id,spend,impressions,inline_link_clicks,actions&time_range[since]=${DESDE}&time_range[until]=${hojeISO()}&limit=500`;
+    for (let g = 0; url && g < 200; g++) {
+      const j = await graph(url);
+      for (const r of (j.data || [])) {
+        const a = {}; (r.actions || []).forEach(x => a[x.action_type] = Number(x.value) || 0);
+        const k = r.date_start + '|' + r.campaign_id;
+        dia[k] = [r.date_start, r.campaign_id, r2(r.spend), Math.round(r.impressions || 0), Math.round(r.inline_link_clicks || 0),
+          Math.round(a['onsite_conversion.lead_grouped'] || a.lead || 0), Math.round(a.landing_page_view || 0),
+          Math.round(a['offsite_conversion.fb_pixel_initiate_checkout'] || 0), Math.round(a['offsite_conversion.fb_pixel_purchase'] || 0),
+          Math.round(a['onsite_conversion.messaging_conversation_started_7d'] || 0)];
+      }
+      url = j.paging && j.paging.next || null;
+    }
+  }
+  return { camps, dia: Object.values(dia).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])), formCamp };
+}
+
+async function aplicar() {
+  if (!SKEY) throw new Error('Falta SETTI_KEY');
+  const t0 = Date.now();
+  // 1) Meta
+  const M = await metaDados();
+  const gastoTot = M.dia.reduce((s, r) => s + r[2], 0);
+  console.log(`Meta: ${Object.keys(M.camps).length} campanhas, ${M.dia.length} linhas dia x campanha, gasto desde ${DESDE} R$${r2(gastoTot)}; formularios ligados a campanha: ${Object.keys(M.formCamp).length}`);
+
+  // 2) Kommo: usuarios, funis, leads de campanha
+  const us = {}; (await kall('/api/v4/users', 'users', 5)).forEach(u => us[u.id] = u.name);
+  const pip = await kget('/api/v4/leads/pipelines'); const pn = {}, sn = {};
+  ((pip._embedded && pip._embedded.pipelines) || []).forEach(p => { pn[p.id] = p.name; ((p._embedded && p._embedded.statuses) || []).forEach(st => sn[p.id + ':' + st.id] = st.name); });
+  const since = Math.floor(new Date(DESDE + 'T03:00:00Z').getTime() / 1000);
+  const todos = await kall('/api/v4/leads?with=contacts,source_id&filter[created_at][from]=' + since, 'leads', 600);
+  const camp = [];
+  for (const l of todos) {
+    const cf = {}; (l.custom_fields_values || []).forEach(f => cf[f.field_code || f.field_name] = f.values && f.values[0] && f.values[0].value);
+    const tags = ((l._embedded && l._embedded.tags) || []).map(t => String(t.name));
+    const ftag = tags.find(t => /^fb\d{6,}$/.test(t));
+    let cid = null, canal = null;
+    if (cf.META_CAMPAIGN_ID) { cid = String(cf.META_CAMPAIGN_ID); canal = 'WhatsApp pelo anúncio'; }
+    if (ftag) { const fid = ftag.slice(2); cid = M.formCamp[fid] || cid || ('form:' + fid); canal = 'Formulário do anúncio'; }
+    if (!cid) continue;
+    camp.push({ l, cid, canal, tags });
+  }
+  console.log(`Kommo: ${todos.length} leads criados desde ${DESDE}; ${camp.length} vieram de campanha paga`);
+
+  // 3) telefones dos contatos (so na memoria, para casar com o Setti)
+  const cids = [...new Set(camp.flatMap(x => ((x.l._embedded && x.l._embedded.contacts) || []).map(c => c.id)))];
+  const foneDe = {};
+  for (let i = 0; i < cids.length; i += 50) {
+    const q = cids.slice(i, i + 50).map(id => 'filter[id][]=' + id).join('&');
+    const j = await kget('/api/v4/contacts?limit=250&' + q);
+    for (const c of ((j._embedded && j._embedded.contacts) || [])) {
+      const fs_ = []; (c.custom_fields_values || []).forEach(f => { if (f.field_code === 'PHONE') (f.values || []).forEach(v => { const d = dg(v.value); if (d.length >= 8) fs_.push(d.slice(-8)); }); });
+      foneDe[c.id] = fs_;
+    }
+  }
+
+  // 4) conversas de cada lead (eventos de mensagem)
+  const ev = {};
+  const ids = camp.map(x => x.l.id);
+  for (let i = 0; i < ids.length; i += 10) {
+    const q = ids.slice(i, i + 10).map(id => 'filter[entity_id][]=' + id).join('&');
+    for (let p = 1; p <= 20; p++) {
+      const j = await kget(`/api/v4/events?filter[entity]=lead&${q}&filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&page=${p}&limit=100`);
+      const es = (j._embedded && j._embedded.events) || [];
+      for (const e of es) {
+        let txt = ''; try { txt = String(e.value_after[0].message.text || ''); } catch (x) {}
+        (ev[e.entity_id] = ev[e.entity_id] || []).push({ ts: e.created_at, dir: e.type === 'outgoing_chat_message' ? 'out' : 'in', hum: e.type === 'outgoing_chat_message' && Number(e.created_by) > 0, txt: txt.trim().toLowerCase().slice(0, 80) });
+      }
+      if (es.length < 100) break;
+    }
+  }
+  // textos de botao: mesma frase curta repetida por varios leads conta como clique, nao como resposta
+  const freq = {}; Object.values(ev).forEach(ms => new Set(ms.filter(m => m.dir === 'in').map(m => m.txt)).forEach(t => freq[t] = (freq[t] || 0) + 1));
+  const ehBotao = t => !t || (t.length <= 45 && (freq[t] || 0) >= 3);
+
+  // 5) Setti: pedidos fechados desde DESDE por telefone
+  const vendasFone = {};
+  let nPed = 0;
+  for (const [ini, fim] of meses(DESDE)) {
+    const u = `${SETTI}/educacional/pacotescurso/listar?cod_unidade=1&status=3,5&dt_fechamento_ini=${mdY(ini)}&dt_fechamento_fim=${mdY(fim)}`;
+    const r = await fetch(u, { headers: { 'X-Api-Key': SKEY } }); if (!r.ok) throw new Error('Setti HTTP ' + r.status);
+    for (const p of ((await r.json()).data || [])) {
+      const vn = nomeV(p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor) || p.vendedor); if (/israel/i.test(vn)) continue;
+      const f = dg((p.comprador || {}).celular); if (f.length < 8) continue;
+      let val = 0; (p.itens || []).forEach((it, i) => { const pos = /p[oó]s/i.test(nomeV(it.natureza)); const matr = i === 0 ? Number(p.vl_matricula || 0) : 0; val += pos ? matr : (Number(it.vl_curso || 0) - Number(it.vl_acrescimo || 0) - matr); });
+      (vendasFone[f.slice(-8)] = vendasFone[f.slice(-8)] || []).push({ d: isoData(p.dt_fechamento), v: r2(val), ped: String(p.num_pedido || '') });
+      nPed++;
+    }
+  }
+  console.log(`Setti: ${nPed} pedidos fechados desde ${DESDE} com telefone`);
+
+  // 6) linhas por lead (sem dado pessoal)
+  const usados = new Set();
+  const rows = [];
+  camp.sort((a, b) => b.l.created_at - a.l.created_at); // o lead mais recente fica com a venda
+  for (const x of camp) {
+    const l = x.l; const dia = diaBRT(l.created_at * 1000);
+    const ms = (ev[l.id] || []).sort((a, b) => a.ts - b.ts);
+    const hum = ms.filter(m => m.hum);
+    const resp = ms.some(m => m.dir === 'in' && !ehBotao(m.txt)) ? 1 : 0;
+    const h1 = hum.length ? r2((hum[0].ts - l.created_at) / 3600) : -1;
+    const diasContato = new Set(hum.map(m => diaBRT(m.ts * 1000))).size;
+    const fones = ((l._embedded && l._embedded.contacts) || []).flatMap(c => foneDe[c.id] || []);
+    let vv = 0, vd = '', np = 0;
+    for (const f of fones) for (const s of (vendasFone[f] || [])) { if (usados.has(s.ped) || s.d < addDia(dia, -1)) continue; usados.add(s.ped); vv += s.v; np++; if (!vd || s.d < vd) vd = s.d; }
+    const etapa = l.status_id === 142 ? 'Venda ganha' : l.status_id === 143 ? 'Venda perdida' : (sn[l.pipeline_id + ':' + l.status_id] || 'Em aberto');
+    const estudante = x.tags.some(t => /estudante|gradua/i.test(t)) ? 1 : 0;
+    rows.push([dia, x.cid, x.canal, normVend(us[l.responsible_user_id] || ''), resp, h1, hum.length, diasContato, r2(vv), vd, np, pn[l.pipeline_id] || '', etapa, fones.length ? 1 : 0, estudante]);
+  }
+  rows.sort((a, b) => a[0].localeCompare(b[0]));
+  const tot = rows.reduce((s, r) => s + r[8], 0);
+  console.log(`Leads de campanha: ${rows.length} | com venda: ${rows.filter(r => r[8] > 0).length} | receita R$${r2(tot)} | responderam: ${rows.filter(r => r[4]).length}`);
+  const porV = {}; rows.forEach(r => { porV[r[3]] = porV[r[3]] || [0, 0, 0]; porV[r[3]][0]++; porV[r[3]][1] += r[4]; porV[r[3]][2] += r[8]; });
+  Object.entries(porV).sort((a, b) => b[1][0] - a[1][0]).forEach(([v, a]) => console.log(`  ${v}: leads=${a[0]} responderam=${a[1]} receita=R$${r2(a[2])}`));
+  if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado.'); return; }
+  if (!M.dia.length) { console.error('ABORTA: Meta sem dados; nao mexer.'); process.exit(1); }
+
+  const carimbo = new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
+  const bloco = {
+    gerado: carimbo, desde: DESDE,
+    fonte: 'Meta Ads (API de Marketing), Kommo (leads de anúncio: formulário e WhatsApp pelo anúncio) e Setti (pedidos fechados casados pelo telefone do lead). Robô do GitHub de 2 em 2 horas.',
+    regra: 'Lead de campanha = lead do Kommo que veio de anúncio do Meta (formulário do anúncio ou conversa iniciada no WhatsApp pelo anúncio). Venda = pedido fechado no Setti do mesmo telefone a partir do dia em que o lead entrou. Respondeu = mandou mensagem escrita (clique em botão não conta). 1ª resposta = horas entre a entrada do lead e a primeira mensagem de uma pessoa da equipe.',
+    camps: M.camps,
+    meta_cols: ['dia', 'campanha', 'gasto', 'impressoes', 'cliques', 'leads_meta', 'visitas_pagina', 'checkouts', 'compras', 'conversas'],
+    meta: M.dia,
+    lead_cols: ['dia', 'campanha', 'canal', 'consultor', 'respondeu', 'h_1a_resposta', 'msgs_consultor', 'dias_com_contato', 'venda_valor', 'venda_dia', 'pedidos', 'funil', 'etapa', 'tem_telefone', 'estudante'],
+    leads: rows
+  };
+  const lines = fs.readFileSync(HTML, 'utf8').split('\n');
+  const idx = lines.findIndex(x => x.indexOf('window.CAMPANHA=') === 0);
+  const linha = 'window.CAMPANHA=' + JSON.stringify(bloco) + ';';
+  if (idx >= 0) lines[idx] = linha;
+  else { const k = lines.findIndex(x => x.indexOf('window.SETTI_KOMMO=') === 0); if (k < 0) throw new Error('nao achei onde inserir'); lines.splice(k + 1, 0, linha); }
+  fs.writeFileSync(HTML, lines.join('\n'));
+  console.log('OK: window.CAMPANHA gravado (' + rows.length + ' leads, ' + M.dia.length + ' linhas Meta) em ' + Math.round((Date.now() - t0) / 1000) + 's');
+}
+const addDia = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
 async function main() {
   if (!META || !KTOKEN) throw new Error('Faltam segredos META_TOKEN/KOMMO_TOKEN');
   console.log('== CAMPANHA == MODE=' + MODE);
   if (MODE === 'descobrir') return descobrir();
-  if (MODE === 'descobrir2' || MODE === 'dump') return descobrir2();
+  if (MODE === 'descobrir2') return descobrir2();
+  return aplicar();
 }
 main().catch(e => { console.error('FALHA:', e && (e.stack || e.message || e)); process.exit(1); });
