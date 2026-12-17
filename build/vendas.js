@@ -122,6 +122,7 @@ async function main() {
   console.log('== VENDAS (Setti -> BI) == MODE=' + MODE + ' MESES=' + MESES);
 
   const { lines, idx, obj } = carregaBloco();
+  if (!obj.cols.includes('fechamento')) obj.cols.push('fechamento'); // data em que o pedido foi pago/fechado (cancelados que ja tinham sido comprados)
   const cols = obj.cols; // ordem fixa
   const ci = {}; cols.forEach((c, i) => ci[c] = i);
   const vendBase = obj.dims.vendedor.slice(); // nomes de vendedor ja cadastrados (antes de qualquer append)
@@ -173,6 +174,7 @@ async function main() {
         row[ci.parcelas] = -1; // API Setti nao traz parcelas; deixa vazio (nao polui a dimensao)
         row[ci.acrescimo] = vlAcr;
         row[ci.matricula] = matr;
+        row[ci.fechamento] = p.dt_fechamento ? isoData(p.dt_fechamento) : '';
         novas.push(row);
       });
   }
@@ -201,6 +203,7 @@ async function main() {
         if (a.y === new Date().getFullYear()) { const st2 = {}; ps.forEach(p => { st2[p.status + ':' + nn(p.ds_status)] = (st2[p.status + ':' + nn(p.ds_status)] || 0) + 1; }); console.log(`  ${st.nome} ${a.y}: a API devolveu ${ps.length} pedidos, status ${JSON.stringify(st2)}`); }
       }
       extraOk[st.nome] = ok; extraCont[st.nome] = n;
+      if (st.nome === 'Cancelado') console.log('  cancelados que ja tinham sido fechados (compra cancelada): ' + new Set(novas.filter(r => obj.dims.status[r[ci.status]] === 'Cancelado' && r[ci.fechamento]).map(r => r[ci.pedido])).size);
       console.log(`Setti ${st.nome} (status ${st.cod}, criacao desde ${EXTRA_DESDE}): ${n} pedidos ${ok ? '' : '(FALHOU, mantem os antigos)'}`);
     }
     extras.push(...novas.splice(salva));

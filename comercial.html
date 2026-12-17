@@ -399,7 +399,7 @@ function histRows(){
 }
 // fora do BI por decisão da gestão (17/12/2026): Israel é do administrativo, nenhum dado dele entra
 const FORA_BI=new Set(['Israel Camargo','Israel Augusto','Israel']);
-const CASA=new Set(['Leandro Nobre','Julio Cesar']);const R=V.rows.map(r=>({d:r[0],p:r[1],v:CASA.has(DM.vendedor[r[2]])?'Grupo Nobre':DM.vendedor[r[2]],vo:DM.vendedor[r[2]],c:DM.curso[r[3]],n:DM.natureza[r[4]],s:DM.status[r[5]],cond:DM.condicao[r[6]],f:DM.forma[r[7]],uf:DM.uf[r[8]],val:+r[9],tab:+r[10],dev:r[11],ci:(DM.cidade&&r[12]>=0?DM.cidade[r[12]]:'')||'',par:(DM.parcelas&&r[13]>=0?DM.parcelas[r[13]]:'')||'',acr:+(r[14]||0),jur:(+(r[14]||0)>0?Math.max(0,+r[10]-+r[9]):0),mat:+(r[15]||0)})).concat(histRows()).filter(r=>!FORA_BI.has(r.vo||r.v));
+const CASA=new Set(['Leandro Nobre','Julio Cesar']);const R=V.rows.map(r=>({d:r[0],p:r[1],v:CASA.has(DM.vendedor[r[2]])?'Grupo Nobre':DM.vendedor[r[2]],vo:DM.vendedor[r[2]],c:DM.curso[r[3]],n:DM.natureza[r[4]],s:DM.status[r[5]],cond:DM.condicao[r[6]],f:DM.forma[r[7]],uf:DM.uf[r[8]],val:+r[9],tab:+r[10],dev:r[11],ci:(DM.cidade&&r[12]>=0?DM.cidade[r[12]]:'')||'',par:(DM.parcelas&&r[13]>=0?DM.parcelas[r[13]]:'')||'',acr:+(r[14]||0),jur:(+(r[14]||0)>0?Math.max(0,+r[10]-+r[9]):0),mat:+(r[15]||0),fch:typeof r[16]==='string'?r[16]:''})).concat(histRows()).filter(r=>!FORA_BI.has(r.vo||r.v));
 const npd=rs=>{let n=0;const s=new Set();for(const r of rs){if(r.hist)n+=r.np;else s.add(r.p)}return n+s.size};
 const HOJE=R.reduce((m,r)=>r.d>m?r.d:m,'0');
 const D0=R.reduce((m,r)=>r.d<m?r.d:m,'9');
@@ -1564,6 +1564,17 @@ function vPlano2(x0,box){
 
 // ---------- cancelamentos e devoluções por vendedor ----------
 function vCancelamentos(P,box){
+  // compras canceladas: pedidos que chegaram a ser fechados (pagos) e depois foram cancelados no Setti
+  {const filtro=r=>r.s==='Cancelado'&&r.fch&&!r.hist&&(!ST.vend||r.v===ST.vend)&&(!ST.prod||r.c===ST.prod)&&(ST.nat?r.n===ST.nat:r.n!=='Pós graduação');
+   const agr=rs=>{const m=new Map();rs.forEach(r=>{const o=m.get(r.p)||{p:r.p,v:r.v,fch:r.fch,d:r.d,val:0,c:new Set()};o.val+=r.val;o.c.add(r.c);m.set(r.p,o)});return [...m.values()]};
+   const noPer=agr(R.filter(r=>filtro(r)&&r.fch>=P.a&&r.fch<=P.corte));const ult60=agr(R.filter(r=>filtro(r)&&r.fch>=addD(HOJE,-60)));
+   const k0=el('div',{class:'kpis'});
+   k0.appendChild(kpi('Compras canceladas no período',nf.format(noPer.length),`${brl(noPer.reduce((s,x)=>s+x.val,0))} · clientes que compraram no período e cancelaram`,{hero:1}));
+   k0.appendChild(kpi('Compras canceladas nos últimos 60 dias',nf.format(ult60.length),brl(ult60.reduce((s,x)=>s+x.val,0))));
+   box.appendChild(k0);
+   box.appendChild(card('Clientes que compraram e cancelaram','Pedidos fechados (pagos) no período do filtro que depois ficaram com status Cancelado no Setti. Atualizado pela API do Setti de 2 em 2 horas. Sem dados de clientes: procure pelo número do pedido.',tabela([
+     {t:'Pedido',k:x=>x.p},{t:'Comprou em',k:x=>x.fch,f:x=>fD(x.fch)},{t:'Vendedor',k:x=>x.v},{t:'Cursos',k:x=>[...x.c].join(', ')},{t:'Valor',n:1,k:x=>x.val,f:x=>brl2(x.val)}],noPer,{sort:1,vazio:'Nenhuma compra cancelada no período (ou a primeira leitura da API ainda não rodou).'})));
+   box.appendChild(el('h2',{class:'sec-t',text:'Links que não viraram venda e devoluções'}));}
   const naP=r=>r.d>=P.a&&r.d<=P.corte&&!r.hist&&(!ST.prod||r.c===ST.prod)&&(ST.nat?r.n===ST.nat:r.n!=='Pós graduação');
   const rs=R.filter(r=>naP(r)&&(!ST.vend||r.v===ST.vend));
   const dvs=R.filter(r=>!r.hist&&r.dev&&r.dev>=P.a&&r.dev<=P.corte&&(!ST.vend||r.v===ST.vend)&&(!ST.prod||r.c===ST.prod)&&(ST.nat?r.n===ST.nat:r.n!=='Pós graduação'));
@@ -1761,9 +1772,28 @@ function vHome(P,box){
   [['comercial','Visão Comercial'],['geral','Visão Geral'],['plano','Vendedor'],['principia','Principia'],['produtos','Produto'],['equipe','Metas']].forEach(([v,t])=>{const b=el('button',{class:'btn',type:'button',text:t});b.addEventListener('click',()=>{const nb=document.querySelector(`nav.tabs button[data-v="${v}"]`);if(nb)nb.click()});atalhos.appendChild(b)});
   box.appendChild(card('Ir para','',atalhos));
 }
+// ---------- meta de produtos por vendedor (unidades por ciclo, decisão de 17/12/2026) ----------
+const META_PROD=[
+  {n:'PICC, MIDLINE e AVP Longo com USG',m:20,t:c=>/^Habilitação em PICC/i.test(c)},
+  {n:'Sutura e Dispositivos Intraósseo',m:10,t:c=>c==='Habilitação em Sutura e Dispositivos Intraósseo'},
+  {n:'Acessos Vasculares Premium',m:5,t:c=>c==='Habilitação em Acessos Vasculares Premium'},
+  {n:'DIU e Implanon',m:2,t:c=>/^Habilitação em (Dispositivo Intrauterino|DIU|Implanon)/i.test(c)},
+  {n:'Tratamento de Lesões com Laserterapia',m:5,t:c=>c==='Habilitação em Tratamento de Lesões com Laserterapia'},
+  {n:'USG Beira Leito (POCUS)',m:5,t:c=>c==='Habilitação em USG Beira Leito (POCUS)'},
+  {n:'Combo Promocional EAD',m:3,t:c=>c==='Combo Promocional EAD'}];
+function unidadesProd(v,a,b,mp){const ps=new Set();R.forEach(r=>{if(r.v===v&&r.s==='Fechado'&&!r.dev&&!r.hist&&r.d>=a&&r.d<=b&&mp.t(r.c))ps.add(r.p)});return ps.size}
+function cardMixProdutos(){
+  const d=hojeReal();const cy=ST.tipo==='ciclo'&&ST.sel!=='tudo'?ST.sel:cicloDe(d);const ca=cIni(cy),cb=cFim(cy);const ym=ST.tipo==='mes'&&ST.sel!=='tudo'?ST.sel:d.slice(0,7);
+  const vs=ST.vend?[ST.vend]:[...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v)).sort((x,y)=>x.localeCompare(y,'pt'));
+  const linhas=[];vs.forEach(v=>META_PROD.forEach(mp=>{const uc=unidadesProd(v,ca,cb,mp),um=unidadesProd(v,ym+'-01',mEnd(ym),mp);linhas.push({v,p:mp.n,m:mp.m,uc,um,f:uc/mp.m})}));
+  return card(`Mix de produtos: vendidos x meta do ciclo (${fD(ca)} a ${fD(cb)})`,`Unidades = pedidos fechados com o curso, sem devoluções. Coluna Mês = ${MESL[+ym.slice(5)-1]} de ${ym.slice(0,4)}. Meta por vendedor em cada ciclo.`,tabela([
+    {t:'Vendedor',k:x=>x.v},{t:'Produto',k:x=>x.p},{t:'Meta do ciclo',n:1,k:x=>x.m,f:x=>nf.format(x.m)},{t:'Vendidos no ciclo',n:1,k:x=>x.uc,f:x=>nf.format(x.uc)},
+    {t:'Atingido',n:1,k:x=>x.f,f:x=>el('span',{class:'pill '+(x.f>=1?'p-ok':x.f>=.5?'p-warn':'p-bad'),text:pct(x.f)})},{t:'Faltam',n:1,k:x=>Math.max(0,x.m-x.uc),f:x=>nf.format(Math.max(0,x.m-x.uc))},{t:'Vendidos no mês',n:1,k:x=>x.um,f:x=>nf.format(x.um)}],linhas,{vazio:'Escolha um vendedor.'}));
+}
 // ---------- Vendedor (unifica com o Operacional) ----------
 function vVendedor(P,box){
   vPlano(P,box);
+  box.appendChild(cardMixProdutos());
   const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);
 }
 // ---------- ADM (senha master): cadastro de metas, pendências, marketing e Kommo ----------
