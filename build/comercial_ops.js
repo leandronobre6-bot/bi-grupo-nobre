@@ -1,6 +1,6 @@
 // build/comercial_ops.js - Reconstrói os blocos operacionais do comercial.html pela API do Kommo:
 //   window.FILA   (fila de leads abertos + SLA): rows de leads abertos parados, por vendedor/funil/etapa.
-//   window.RETORNO (follow-up): por vendedor, leads ativos e quantos sem retorno ha 3/6/15/25 dias.
+//   window.RETORNO (follow-up): por vendedor, leads ativos e quantos sem retorno ha 3/6/10/15/20/25 dias (cols: ativos,s3,s6,s15,s25,s10,s20).
 // Roda no GitHub Actions, de 2 em 2 horas, SEM Windsor/Drive/Claude.
 // MODO (env OPS_MODE): "dump" (PADRAO: so mostra, NAO altera) | "apply" (reescreve os blocos).
 // Segredo: KOMMO_TOKEN. "Parado"/"sem retorno" medidos por updated_at do lead (mesmo criterio do bloco atual).
@@ -118,12 +118,14 @@ async function main() {
       const dias = horasParado / 24;
       const price = Number(l.price) || 0;
       filaRows.push([vend, l.id, p.name, etapa, 0, horasParado, horasParado, price, classeFila(p.name, etapa)]);
-      if (!ret[vend]) ret[vend] = { ativos: 0, s3: 0, s6: 0, s15: 0, s25: 0 };
+      if (!ret[vend]) ret[vend] = { ativos: 0, s3: 0, s6: 0, s15: 0, s25: 0, s10: 0, s20: 0 };
       ret[vend].ativos++;
       if (dias >= 3) ret[vend].s3++;
       if (dias >= 6) ret[vend].s6++;
       if (dias >= 15) ret[vend].s15++;
       if (dias >= 25) ret[vend].s25++;
+      if (dias >= 10) ret[vend].s10++;
+      if (dias >= 20) ret[vend].s20++;
     }
   }
   // FILA = lista ACIONAVEL (nao o backlog morto inteiro): leads com valor, parados ate 30 dias.
@@ -140,7 +142,7 @@ async function main() {
   console.log('FILA acionavel classes: ' + JSON.stringify(distCl));
   // fila completa ordenada (para totais)
   filaRows.sort((a, b) => b[5] - a[5]);
-  const retRows = Object.entries(ret).map(([v, o]) => [v, o.ativos, o.s3, o.s6, o.s15, o.s25]).sort((a, b) => b[1] - a[1]);
+  const retRows = Object.entries(ret).map(([v, o]) => [v, o.ativos, o.s3, o.s6, o.s15, o.s25, o.s10, o.s20]).sort((a, b) => b[1] - a[1]);
 
   console.log('Leads abertos nos funis de venda: ' + totalAbertos);
   console.log('RETORNO (follow-up) por vendedor [ativos, sem_retorno 3/6/15/25 dias]:');
@@ -160,6 +162,8 @@ async function main() {
   lines[F.idx] = 'window.FILA=' + JSON.stringify(F.obj) + ';';
   const R = carregaBloco(lines, 'RETORNO');
   R.obj.rows = retRows; R.obj.gerado = carimbo;
+  R.obj.cols = ['vendedor','ativos','sem_retorno_3','sem_retorno_6','sem_retorno_15','sem_retorno_25','sem_retorno_10','sem_retorno_20'];
+  R.obj.regra = 'Leads abertos no funil Comercial por vendedor e dias desde a última mensagem enviada por uma pessoa da equipe (robô e disparo não contam). Atualiza de 2 em 2 horas.';
   lines[R.idx] = 'window.RETORNO=' + JSON.stringify(R.obj) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));
   console.log('OK: window.FILA e window.RETORNO reescritos. gerado=' + carimbo);
