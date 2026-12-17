@@ -1776,6 +1776,7 @@ function vHome(P,box){
   const restam=Math.max(0,diff(d,cb));k.appendChild(kpi('Dias para fechar o ciclo',String(restam),restam?`termina em ${fD(cb)}`:'último dia do ciclo'));
   box.appendChild(k);
   box.appendChild(cardCorrida(d));
+  box.appendChild(cardMixSiglas());
 }
 // ---------- meta de produtos por vendedor (unidades por ciclo, decisão de 17/12/2026) ----------
 const META_PROD=[
@@ -1945,7 +1946,6 @@ function vComercial(P,box,modo){
     box.appendChild(card('Onde estão hoje os leads de campanha','Funil e etapa atual no Kommo.',tabela([{t:'Funil · etapa',k:x=>x[0]},{t:'Leads',n:1,k:x=>x[1],f:x=>nf.format(x[1])}],[...et.entries()],{sort:1})));
     if(C.gerado)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
   }
-  box.appendChild(cardMixSiglas());
   box.appendChild(cardMixAno());
   // ---------- desenvolvimento do time no dia ----------
   const A0=window.ATIV;if(!A0)return;const VD=A0.vendedor_dia_comercial||A0.vendedor_dia;const A={vendedor_dia:VD};
