@@ -493,7 +493,7 @@ function metaDe(vend,prod){
 // - de 22/12/2026 até o ciclo de 15/12/2027 a 14/01/2028: R$ 18 mil por vendedor por ciclo
 // - meta mensal global de jan a dez/2027: R$ 180 mil (equipe)
 // - corrida semanal fixa (segunda a domingo): R$ 8 mil por vendedor, bônus de R$ 100 para quem bater
-const META_MES=28000,META_NOVA=35000,META_2027=18000,META_SEMANA=8000,BONUS_SEMANA=100,META_EQUIPE_MES={};
+const META_GLOBAL_TIME=180000,META_MES=28000,META_NOVA=35000,META_2027=18000,META_SEMANA=8000,BONUS_SEMANA=100,META_EQUIPE_MES={};
 for(let m=1;m<=12;m++)META_EQUIPE_MES['2027-'+String(m).padStart(2,'0')]=180000;
 const _mpC={};
 const metaVendPeriodo=(tipo,ini)=>tipo==='semana'?META_SEMANA:ini>='2026-12-22'||ini>='2027-01-01'?META_2027:ini>='2026-01-01'||(tipo==='ciclo'&&ini>='2025-12-15')?META_NOVA:META_MES;
@@ -1726,7 +1726,7 @@ function roiIndivView(x,box){
 const MODO_GERAL=/[?&]modo=geral\b/.test(location.search); // aberto dentro do BI Geral (diretoria)
 if(MODO_GERAL)document.body.classList.add('modo-geral');
 // ---------- senha master da diretoria (ADM) ----------
-const MASTER_HASH='6fc23e80378f84f87902ebdd4c7852d8c4ae2aadfe0187ea4e2cd8bd18786b9f',SENHA_SALT='gn-bi-2026';
+const MASTER_HASH='14ac48eb79fdfabb37d3cd222f1d827e6c0a677e07099a30ae3e92f244458e16',SENHA_SALT='gn-bi-2026';
 async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const adminOk=()=>{try{return sessionStorage.getItem('gn_master')==='1'}catch(e){return false}};
 function telaSenha(box,titulo,texto,onOk){
@@ -1753,7 +1753,7 @@ function cardCorrida(dia){
     el('div',{class:'bar'},el('i',{style:`width:${(f*100).toFixed(1)}%;${x.val>=meta?'background:#1f8a4c':''}`})),
     el('span',{class:'cr-v',text:brl(x.val)}),
     x.val>=meta?el('span',{class:'pill p-ok',text:'Bateu! + R$ '+BONUS_SEMANA}):el('span',{class:'pill p-mute',text:'faltam '+brl(meta-x.val)})))});
-  return card(`Corrida da semana: ${fDc(seg)} a ${fDc(dom)}`,`Quem vende ${brl(meta)} de segunda a domingo ganha R$ ${BONUS_SEMANA} de bônus. Vendas fechadas no Setti, sem pós e sem devoluções.`,ls.length?lista:el('div',{class:'empty',text:'Sem vendedores ativos.'}));
+  return card(`Corrida da semana: ${fDc(seg)} a ${fDc(dom)}`,`Quem vende ${brl(meta)} de segunda a domingo ganha R$ ${BONUS_SEMANA} de bônus. Só vendedores; vendas fechadas no Setti, sem pós, sem devoluções e sem pedidos cancelados.`,ls.length?lista:el('div',{class:'empty',text:'Sem vendedores ativos.'}));
 }
 function vHome(P,box){
   const d=hojeReal();
@@ -1763,12 +1763,13 @@ function vHome(P,box){
   carregaMensagens(()=>{msg.textContent='';const m=MSGS[d];if(m){msg.appendChild(el('p',{class:'hm-l',text:'Mensagem do dia'}));msg.appendChild(el('blockquote',{class:'hm-q',text:'“'+m[0]+'”'}));msg.appendChild(el('p',{class:'hm-a',text:m[1]}))}else msg.appendChild(el('p',{class:'hm-q',text:'Bom trabalho hoje, time!'}))});
   // resumo rápido: mês, ciclo e corrida
   const ym=d.slice(0,7),cy=cicloDe(d);const [ca,cb]=[cIni(cy),cFim(cy)];
-  const mesV=vendasPeriodo(ym+'-01',mEnd(ym)).val,cicV=vendasPeriodo(ca,cb).val;
-  const metaMes=META_EQUIPE_MES[ym]||null;
-  const nAt=[...(window.ATIVOS||new Set())].filter(v=>!SEM_META.has(v)).length;const metaCic=nAt*metaVendPeriodo('ciclo',ca);
+  // só vendedores (Grupo Nobre, Secretaria e lançamentos sem vendedor não somam), sempre contra a meta global do time
+  const doTime=(a,b)=>soma(R.filter(r=>r.s==='Fechado'&&!r.dev&&r.d>=a&&r.d<=b&&r.n!=='Pós graduação'&&!SEM_META.has(r.v))).val;
+  const mesV=doTime(ym+'-01',mEnd(ym)),cicV=doTime(ca,cb);
+  const metaMes=META_GLOBAL_TIME,metaCic=META_GLOBAL_TIME;
   const k=el('div',{class:'kpis'});
-  k.appendChild(kpi('Vendido no mês',brl(mesV),metaMes?`${pct(mesV/metaMes)} da meta de ${brl(metaMes)}`:`${MESL[+ym.slice(5)-1]} de ${ym.slice(0,4)}`,{hero:1,bar:metaMes?mesV/metaMes:null}));
-  k.appendChild(kpi('Vendido no ciclo',brl(cicV),`${fDc(ca)} a ${fDc(cb)}`+(metaCic?` · ${pct(cicV/metaCic)} da meta da equipe (${brl(metaCic)})`:''),{bar:metaCic?cicV/metaCic:null}));
+  k.appendChild(kpi('Vendido no mês pelos vendedores',brl(mesV),`${MESL[+ym.slice(5)-1]} · ${pct(mesV/metaMes)} da meta global de ${brl(metaMes)}`,{hero:1,bar:mesV/metaMes}));
+  k.appendChild(kpi('Vendido no ciclo pelos vendedores',brl(cicV),`${fDc(ca)} a ${fDc(cb)} · ${pct(cicV/metaCic)} da meta global de ${brl(metaCic)}`,{bar:cicV/metaCic}));
   const restam=Math.max(0,diff(d,cb));k.appendChild(kpi('Dias para fechar o ciclo',String(restam),restam?`termina em ${fD(cb)}`:'último dia do ciclo'));
   box.appendChild(k);
   box.appendChild(cardCorrida(d));

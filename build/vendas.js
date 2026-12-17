@@ -230,7 +230,11 @@ async function main() {
     console.log(`${st.nome}: antes ${antes} pedidos no BI, agora ${agoraN} na API -> ${trocaExtra[st.nome] ? 'TROCA' : 'MANTEM os antigos'}`);
   }
   const ehExtraTrocado = r => trocaExtra[nomeStatus(r)] === true && String(r[ci.data]) >= EXTRA_DESDE + '-01-01';
-  const antigasForaJanela = obj.rows.filter(r => !ehForaBI(r) && !ehExtraTrocado(r) && !(mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado'));
+  // pedido que foi fechado e depois cancelado nao conta mais como venda: tira as linhas Fechado antigas dele
+  const pedCancelados = new Set(extras.filter(r => obj.dims.status[r[ci.status]] === 'Cancelado').map(r => String(r[ci.pedido])));
+  const viraramCancelado = obj.rows.filter(r => nomeStatus(r) === 'Fechado' && pedCancelados.has(String(r[ci.pedido])) && !mesesSet.has(String(r[ci.data]).slice(0, 7)));
+  if (viraramCancelado.length) console.log('Pedidos antigos que foram cancelados depois (saem do faturamento): ' + new Set(viraramCancelado.map(r => r[ci.pedido])).size);
+  const antigasForaJanela = obj.rows.filter(r => !ehForaBI(r) && !ehExtraTrocado(r) && !(mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado') && !(nomeStatus(r) === 'Fechado' && trocaExtra.Cancelado && pedCancelados.has(String(r[ci.pedido]))));
   const extrasValidos = extras.filter(r => trocaExtra[nomeStatus(r)] === true);
   const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado');
   console.log(`Linhas atuais: ${obj.rows.length} | fora da janela (preservadas): ${antigasForaJanela.length} | dentro (serao trocadas): ${antigasDentro.length}`);
