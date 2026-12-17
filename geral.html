@@ -304,8 +304,10 @@ const ABAS={
 'Resumo':(r,a)=>{
   const ef=prEf(r),efA=prEf(a),st=siteR(r),stA=siteR(a),m=waM(r),mA=waM(a),y=ytR(r),yA=ytR(a),ig=igR(r),igA=igR(a),ld=ldR(r),ldA=ldR(a);
   titulo('Vendas');
+  const stt=rr=>(B.setti_mes||[]).filter(x=>mInR(x[0],rr)&&x[1]!=='Pós graduação');
   kpis([
-   {l:'Financeira Principia: efetivado',val:soma(ef,x=>x[3],all),ant:soma(efA,x=>x[3],all),fmt:brl,hero:1},
+   {l:'Faturamento (Setti, sem pós)',val:soma(stt(r),x=>x[4],all),ant:soma(stt(a),x=>x[4],all),fmt:brl,hero:1},
+   {l:'Financeira Principia: efetivado',val:soma(ef,x=>x[3],all),ant:soma(efA,x=>x[3],all),fmt:brl},
    {l:'Financeira Principia: vendas',val:soma(ef,x=>x[2],all),ant:soma(efA,x=>x[2],all)},
    {l:'Site: vendas',val:soma(st,x=>x[3],all),ant:soma(stA,x=>x[3],all),fmt:brl},
    {l:'Site: pedidos',val:soma(st,x=>x[1],all),ant:soma(stA,x=>x[1],all)},

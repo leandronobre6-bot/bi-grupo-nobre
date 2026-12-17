@@ -78,6 +78,12 @@ function settiDoComercial(B) {
   const soma = (rows, m, i) => r2(rows.filter(r => r[0] === m).reduce((s, r) => s + Number(r[i] || 0), 0));
   console.log('Setti out/2026: antes R$' + soma(B.setti_mes || [], '2026-10', 4) + ' | agora R$' + soma(novos.setti_mes, '2026-10', 4) + ' | nov/2026 agora R$' + soma(novos.setti_mes, '2026-11', 4) + ' | dez/2026 agora R$' + soma(novos.setti_mes, '2026-12', 4));
   for (const k of Object.keys(novos)) B[k] = trocaDesde(B[k] || [], novos[k], 0, '2024-10');
+  // vendas pelo site (pagamento no site, sem vendedor da equipe): a partir de nov/2026 vem do Setti (o Magento saiu)
+  { const EMP = new Set(['Grupo Nobre', 'Leandro Nobre', 'Julio Cesar', 'Formação de Turmas e Grupos', 'Formação Grupos', 'Sem vendedor', 'Secretaria']);
+    const m = new Map(); for (const p of peds.values()) { if (p.mes < '2026-11' || !(p.cond === 'Pagamento Site' || p.cond === 'Site Nobreplay') || !EMP.has(p.vend)) continue; const o = m.get(p.mes) || [0, 0, 0]; o[0]++; o[1] += p.cursos.length; o[2] += p.val; m.set(p.mes, o); }
+    const novosSite = [...m.entries()].map(([k, o]) => [k, o[0], o[1], r2(o[2]), r2(o[2]), 0]);
+    B.site_mes = trocaDesde(B.site_mes || [], novosSite, 0, '2026-11');
+    console.log('Vendas pelo site (Setti): ' + JSON.stringify(novosSite)); }
   B.setti_info = { gerado: agoraBRT(), fonte: 'API Setti Advance (pedidos fechados, sem devoluções), pelo robô do GitHub de 2 em 2 horas. Vendas pelo site entram aqui (no BI Comercial ficam de fora).' };
 }
 
