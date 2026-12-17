@@ -111,6 +111,13 @@ function marketing(B) {
     B.wa_msgs = (B.wa_msgs || []).concat(novos);
     console.log('WhatsApp: ' + novos.length + ' dias novos (total de todas as APIs)');
   }
+  // custo do WhatsApp cobrado no cartão (Faturamento do Meta), mensal, desde out/2026: uma linha por mês no dia 01
+  if (M.whatsapp_pago && M.whatsapp_pago.length) {
+    const meses = M.whatsapp_pago.filter(r => r[0] >= '2026-10');
+    const ms = new Set(meses.map(r => r[0]));
+    B.wa_pay = (B.wa_pay || []).filter(r => !ms.has(String(r[0]).slice(0, 7))).concat(meses.map(r => [r[0] + '-01', 'Todas as APIs', r[1], r[2]]));
+    console.log('WhatsApp cobrado: ' + meses.map(r => r[0] + ' ' + r[1] + ' ' + r[2]).join(' | '));
+  }
   try {
     const R = bloco('comercial.html', 'REDES').obj; const hoje = agoraBRT().slice(0, 10);
     const seg = n => (R.canais || []).find(c => c.rede === n);

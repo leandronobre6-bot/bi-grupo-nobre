@@ -439,8 +439,8 @@ const ABAS={
    {l:'Entregues',val:ent,s:`${pct(env?ent/env:NaN)} de entrega`},
    {l:'Custo das mensagens',val:cu,ant:soma(mA,x=>x[4],all),fmt:usd,s:'calculado pelo Kommo'},
    {l:'Custo médio por dia',val:cu/(diff(r.de,r.ate)+1),fmt:usd},
-   {l:'Cobrado no cartão (dólar)',val:pU,fmt:usd,s:'APIs 1 a 9 e Cobrança'},
-   {l:'Cobrado no cartão (real)',val:pR,fmt:brl,s:'APIs 10 a 13'}
+   {l:'Cobrado no cartão (dólar)',val:pU,fmt:usd,s:'Faturamento do Meta'},
+   {l:'Cobrado no cartão (real)',val:pR,fmt:brl,s:'Faturamento do Meta; desde out/2026 o total do mês entra no dia 01'}
   ]);
   const g=grade();
   barras(caixa(g,'Custo por dia','Soma de todas as APIs, em dólar, pela data de envio.'),serie(m,x=>x[0],x=>x[4],null,r),usd);
