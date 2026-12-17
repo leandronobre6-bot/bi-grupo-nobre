@@ -211,10 +211,29 @@ async function aplicar() {
   // 4) conversas de cada lead (eventos de mensagem)
   const ev = {};
   const ids = camp.map(x => x.l.id);
+  // descobre o formato de filtro que a API aceita (testa no primeiro lote)
+  let fmtEv = null;
+  {
+    const q = ids.slice(0, 10).map(id => 'filter[entity_id][]=' + id).join('&');
+    const variantes = [
+      `filter[entity][]=lead&${q}&filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message`,
+      `filter[entity]=lead&${q}&filter[type]=incoming_chat_message,outgoing_chat_message`,
+      `filter[entity]=lead&${q.replace(/filter\[entity_id\]\[\]=/g, 'filter[entity_id][]=')}&filter[type][0]=incoming_chat_message&filter[type][1]=outgoing_chat_message`,
+    ];
+    for (let k = 0; k < variantes.length; k++) {
+      const j = await kget('/api/v4/events?' + variantes[k] + '&limit=100');
+      const es = (j._embedded && j._embedded.events) || [];
+      const tipos = {}; es.forEach(e => tipos[e.type + '/' + e.entity_type] = (tipos[e.type + '/' + e.entity_type] || 0) + 1);
+      console.log('  eventos formato ' + k + ': ' + es.length + ' ' + JSON.stringify(tipos) + (j.title ? ' erro=' + j.title + ' ' + JSON.stringify(j['validation-errors'] || j.detail || '').slice(0, 200) : ''));
+      if (es.length && fmtEv === null && es.every(e => /chat_message/.test(e.type))) fmtEv = k;
+    }
+    if (fmtEv === null) fmtEv = 0;
+  }
   for (let i = 0; i < ids.length; i += 10) {
     const q = ids.slice(i, i + 10).map(id => 'filter[entity_id][]=' + id).join('&');
+    const tiposQ = fmtEv === 1 ? `filter[entity]=lead&${q}&filter[type]=incoming_chat_message,outgoing_chat_message` : fmtEv === 2 ? `filter[entity]=lead&${q}&filter[type][0]=incoming_chat_message&filter[type][1]=outgoing_chat_message` : `filter[entity][]=lead&${q}&filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message`;
     for (let p = 1; p <= 20; p++) {
-      const j = await kget(`/api/v4/events?filter[entity]=lead&${q}&filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&page=${p}&limit=100`);
+      const j = await kget(`/api/v4/events?${tiposQ}&page=${p}&limit=100`);
       const es = (j._embedded && j._embedded.events) || [];
       for (const e of es) {
         let txt = ''; try { txt = String(e.value_after[0].message.text || ''); } catch (x) {}
@@ -223,6 +242,7 @@ async function aplicar() {
       if (es.length < 100) break;
     }
   }
+  console.log('Eventos de mensagem lidos: ' + Object.values(ev).reduce((n, a) => n + a.length, 0) + ' em ' + Object.keys(ev).length + ' leads');
   // textos de botao: mesma frase curta repetida por varios leads conta como clique, nao como resposta
   const freq = {}; Object.values(ev).forEach(ms => new Set(ms.filter(m => m.dir === 'in').map(m => m.txt)).forEach(t => freq[t] = (freq[t] || 0) + 1));
   const ehBotao = t => !t || (t.length <= 45 && (freq[t] || 0) >= 3);
