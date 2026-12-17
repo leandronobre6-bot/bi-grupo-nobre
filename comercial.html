@@ -1,4 +1,15 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
+.escondido{display:none!important}
+body:not(.modo-geral) .so-geral{display:none!important}
+.home-top{margin:8px 0 4px}.home-t{font-family:Poppins,sans-serif;font-size:26px;color:#5C1414;margin:0}.home-d{margin:2px 0 0;color:#6b5b57}
+.home-msg{background:#5C1414;color:#fff;border-radius:14px;padding:18px 20px;margin:14px 0}.hm-l{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.hm-q{margin:0;font-family:Poppins,sans-serif;font-size:20px;line-height:1.35}.hm-a{margin:8px 0 0;opacity:.85;font-size:14px}
+.home-at{display:flex;flex-wrap:wrap;gap:8px}.subtabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.sec-t{font-family:Poppins,sans-serif;font-size:18px;color:#5C1414;margin:26px 0 8px}
+.corrida{display:grid;gap:8px}.cr-l{display:grid;grid-template-columns:170px 1fr 110px 150px;gap:10px;align-items:center}.cr-l .bar{margin:0}.cr-v{font-weight:600;text-align:right}
+@media (max-width:640px){.cr-l{grid-template-columns:1fr auto}.cr-l .bar{grid-column:1/-1;order:3}.hm-q{font-size:17px}}
+</style>
+</head><body>
 <title>BI Comercial Grupo Nobre (Publico)</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -197,25 +208,27 @@ nav.tabs button{padding:5px 12px!important;font-size:.88rem}
   <div class="rangeinfo" id="rangeinfo"></div>
 
   <nav class="tabs" role="tablist" aria-label="Seções">
-    <button role="tab" id="t-geral" aria-selected="true" data-v="geral">Visão Geral</button>
+    <button role="tab" id="t-home" aria-selected="true" data-v="home">Início</button>
+    <button role="tab" id="t-comercial" aria-selected="false" data-v="comercial">Visão Comercial</button>
+    <button role="tab" id="t-geral" aria-selected="false" data-v="geral">Visão Geral</button>
     <button role="tab" id="t-plano" aria-selected="false" data-v="plano">Vendedor</button>
-    <button role="tab" id="t-kommo" aria-selected="false" data-v="kommo">Kommo</button>
     <button role="tab" id="t-principia" aria-selected="false" data-v="principia">Principia</button>
-    <button role="tab" id="t-crm" aria-selected="false" data-v="crm">Operacional Vendedor</button>
     <button role="tab" id="t-produtos" aria-selected="false" data-v="produtos">Produto</button>
     <button role="tab" id="t-leads" aria-selected="false" data-v="leads">Entrada Leads Site</button>
     <button role="tab" id="t-equipe" aria-selected="false" data-v="equipe">Metas</button>
-    <button role="tab" id="t-pagamento" aria-selected="false" data-v="pagamento">Pagamento</button>
     <button role="tab" id="t-cancelamentos" aria-selected="false" data-v="cancelamentos">Cancelamento</button>
-    <button role="tab" id="t-metas" aria-selected="false" data-v="metas">Cadastro de Metas</button>
-    <button role="tab" id="t-marketing" aria-selected="false" data-v="marketing">Marketing e Anúncios</button>
-    <button role="tab" id="t-pendencias" aria-selected="false" data-v="pendencias">Pendências</button>
+    <button role="tab" id="t-pagamento" aria-selected="false" data-v="pagamento" class="so-geral">Pagamento</button>
+    <button role="tab" id="t-adm" aria-selected="false" data-v="adm">ADM</button>
+    <button role="tab" id="t-kommo" aria-selected="false" data-v="kommo" class="escondido">Kommo</button>
   </nav>
 </div></div>
 </div>
 <div class="wrap">
 
-  <section class="view" id="v-geral"></section>
+  <section class="view" id="v-home"></section>
+  <section class="view" id="v-comercial" hidden></section>
+  <section class="view" id="v-adm" hidden></section>
+  <section class="view" id="v-geral" hidden></section>
   <section class="view" id="v-principia" hidden aria-label="Principia ao vivo"></section>
   <section class="view" id="v-kommo" hidden aria-label="Kommo ao vivo"></section>
   <section class="view" id="v-plano" hidden></section>
@@ -403,7 +416,7 @@ const qRange=q=>{const ym=q.slice(0,7);return q.endsWith('A')?[ym+'-01',ym+'-14'
 KR.forEach(r=>{[r.a,r.b]=qRange(r.q)});
 
 // ---------- estado ----------
-const ST={tipo:'mes',sel:null,de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',view:'geral',funil:'todos'};
+const ST={tipo:'mes',sel:null,de:null,ate:null,vend:'',prod:'',nat:'',status:'Fechado',view:'home',funil:'todos'};
 let METAS=[];let db=null;let sample=null;let podeEditar=null;let INDMAN=[];
 
 // ---------- opções de período ----------
@@ -475,11 +488,11 @@ function metaDe(vend,prod){
 // - até o ciclo de 15/11 a 21/12/2026: R$ 35 mil por vendedor (desde jan/2026); antes de 2026, R$ 28 mil
 // - de 22/12/2026 até o ciclo de 15/12/2027 a 14/01/2028: R$ 18 mil por vendedor por ciclo
 // - meta mensal global de jan a dez/2027: R$ 180 mil (equipe)
-// - corrida semanal (segunda a domingo) a partir de 22/12/2026: R$ 8 mil por vendedor, bônus de R$ 100 para quem bater
+// - corrida semanal fixa (segunda a domingo): R$ 8 mil por vendedor, bônus de R$ 100 para quem bater
 const META_MES=28000,META_NOVA=35000,META_2027=18000,META_SEMANA=8000,BONUS_SEMANA=100,META_EQUIPE_MES={};
 for(let m=1;m<=12;m++)META_EQUIPE_MES['2027-'+String(m).padStart(2,'0')]=180000;
 const _mpC={};
-const metaVendPeriodo=(tipo,ini)=>tipo==='semana'?(ini>='2026-12-21'?META_SEMANA:META_NOVA*7/30.4):ini>='2026-12-22'||ini>='2027-01-01'?META_2027:ini>='2026-01-01'||(tipo==='ciclo'&&ini>='2025-12-15')?META_NOVA:META_MES;
+const metaVendPeriodo=(tipo,ini)=>tipo==='semana'?META_SEMANA:ini>='2026-12-22'||ini>='2027-01-01'?META_2027:ini>='2026-01-01'||(tipo==='ciclo'&&ini>='2025-12-15')?META_NOVA:META_MES;
 const metaBase=P=>metaVendPeriodo(ST.tipo,P.a);
 function metaPadrao(vend,prod){
   if(prod)return null;const f=1;const MB=metaBase(periodo());
@@ -1694,7 +1707,145 @@ function roiIndivView(x,box){
     box.appendChild(card('Quanto investimos em você e o retorno','Investimento do período (Meta Ads e disparos da API oficial do WhatsApp) rateado pela sua fatia de leads. Mostra quanto custou cada lead e cada matrícula sua e quantas vezes o faturamento cobriu o investimento. Registre suas indicações no card "Controle de indicações do mês", na visão do time.',k));
   }
 }
-const VIEWS={plano:vPlano,geral:vGeral,crm:vCrm,equipe:vEquipe,marketing:vMarketing,produtos:vInteligencia,leads:vLeads,pagamento:vPagamento,cancelamentos:vCancelamentos,metas:vMetas,pendencias:vPendencias};
+// ================= telas novas (17/12/2026) =================
+const MODO_GERAL=/[?&]modo=geral\b/.test(location.search); // aberto dentro do BI Geral (diretoria)
+if(MODO_GERAL)document.body.classList.add('modo-geral');
+// ---------- senha master da diretoria (ADM) ----------
+const MASTER_HASH='6fc23e80378f84f87902ebdd4c7852d8c4ae2aadfe0187ea4e2cd8bd18786b9f',SENHA_SALT='gn-bi-2026';
+async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const adminOk=()=>{try{return sessionStorage.getItem('gn_master')==='1'}catch(e){return false}};
+function telaSenha(box,titulo,texto,onOk){
+  const inp=el('input',{type:'password',placeholder:'Digite a senha',autocomplete:'current-password',style:'padding:10px 12px;border:1px solid #d8cfcb;border-radius:8px;font-size:16px;width:100%;max-width:280px'});
+  const msg=el('p',{class:'note',text:''});
+  const bt=el('button',{class:'btn btn-ap',type:'button',text:'Entrar'});
+  const vai=async()=>{const ok=await onOk(inp.value);if(!ok){msg.textContent='Senha incorreta. Tente de novo.';inp.value='';inp.focus()}};
+  bt.addEventListener('click',vai);inp.addEventListener('keydown',e=>{if(e.key==='Enter')vai()});
+  box.appendChild(card(titulo,texto,el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px'},inp,bt),msg));
+  setTimeout(()=>inp.focus(),50);
+}
+// ---------- Início ----------
+let MSGS=null;
+function carregaMensagens(cb){if(MSGS){cb();return}fetch('data/mensagens.json?t='+Math.floor(Date.now()/36e5),{cache:'no-store'}).then(r=>r.json()).then(j=>{MSGS=j.dias||{};cb()}).catch(()=>{MSGS={};cb()})}
+const hojeReal=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);
+function vendasPeriodo(a,b,vend){return soma(R.filter(r=>r.s==='Fechado'&&!r.dev&&r.d>=a&&r.d<=b&&r.n!=='Pós graduação'&&(!vend||r.v===vend)))}
+function cardCorrida(dia){
+  const seg=monday(dia),dom=addD(seg,6);const meta=metaVendPeriodo('semana',seg);
+  const vs=[...(window.ATIVOS||new Set())].filter(v=>!SEM_META.has(v)).sort((a,b)=>a.localeCompare(b,'pt'));
+  const ls=vs.map(v=>({v,val:vendasPeriodo(seg,dom,v).val})).sort((a,b)=>b.val-a.val);
+  const lista=el('div',{class:'corrida'});
+  ls.forEach(x=>{const f=Math.min(1,x.val/meta);lista.appendChild(el('div',{class:'cr-l'},
+    el('span',{class:'cr-n',text:x.v}),
+    el('div',{class:'bar'},el('i',{style:`width:${(f*100).toFixed(1)}%;${x.val>=meta?'background:#1f8a4c':''}`})),
+    el('span',{class:'cr-v',text:brl(x.val)}),
+    x.val>=meta?el('span',{class:'pill p-ok',text:'Bateu! + R$ '+BONUS_SEMANA}):el('span',{class:'pill p-mute',text:'faltam '+brl(meta-x.val)})))});
+  return card(`Corrida da semana: ${fDc(seg)} a ${fDc(dom)}`,`Quem vende ${brl(meta)} de segunda a domingo ganha R$ ${BONUS_SEMANA} de bônus. Vendas fechadas no Setti, sem pós e sem devoluções.`,ls.length?lista:el('div',{class:'empty',text:'Sem vendedores ativos.'}));
+}
+function vHome(P,box){
+  const d=hojeReal();
+  const topo=el('div',{class:'home-top'},el('h2',{class:'home-t',text:'Time Comercial Grupo Nobre'}),el('p',{class:'home-d',text:(t=>t.charAt(0).toUpperCase()+t.slice(1))(new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}))}));
+  const msg=el('div',{class:'home-msg'},el('div',{class:'empty',text:'Carregando a mensagem do dia…'}));
+  box.appendChild(topo);box.appendChild(msg);
+  carregaMensagens(()=>{msg.textContent='';const m=MSGS[d];if(m){msg.appendChild(el('p',{class:'hm-l',text:'Mensagem do dia'}));msg.appendChild(el('blockquote',{class:'hm-q',text:'“'+m[0]+'”'}));msg.appendChild(el('p',{class:'hm-a',text:m[1]}))}else msg.appendChild(el('p',{class:'hm-q',text:'Bom trabalho hoje, time!'}))});
+  // resumo rápido: mês, ciclo e corrida
+  const ym=d.slice(0,7),cy=cicloDe(d);const [ca,cb]=[cIni(cy),cFim(cy)];
+  const mesV=vendasPeriodo(ym+'-01',mEnd(ym)).val,cicV=vendasPeriodo(ca,cb).val;
+  const metaMes=META_EQUIPE_MES[ym]||null;
+  const nAt=[...(window.ATIVOS||new Set())].filter(v=>!SEM_META.has(v)).length;const metaCic=nAt*metaVendPeriodo('ciclo',ca);
+  const k=el('div',{class:'kpis'});
+  k.appendChild(kpi('Vendido no mês',brl(mesV),metaMes?`${pct(mesV/metaMes)} da meta de ${brl(metaMes)}`:`${MESL[+ym.slice(5)-1]} de ${ym.slice(0,4)}`,{hero:1,bar:metaMes?mesV/metaMes:null}));
+  k.appendChild(kpi('Vendido no ciclo',brl(cicV),`${fDc(ca)} a ${fDc(cb)}`+(metaCic?` · ${pct(cicV/metaCic)} da meta da equipe (${brl(metaCic)})`:''),{bar:metaCic?cicV/metaCic:null}));
+  const restam=Math.max(0,diff(d,cb));k.appendChild(kpi('Dias para fechar o ciclo',String(restam),restam?`termina em ${fD(cb)}`:'último dia do ciclo'));
+  box.appendChild(k);
+  box.appendChild(cardCorrida(d));
+  const atalhos=el('div',{class:'home-at'});
+  [['comercial','Visão Comercial'],['geral','Visão Geral'],['plano','Vendedor'],['principia','Principia'],['produtos','Produto'],['equipe','Metas']].forEach(([v,t])=>{const b=el('button',{class:'btn',type:'button',text:t});b.addEventListener('click',()=>{const nb=document.querySelector(`nav.tabs button[data-v="${v}"]`);if(nb)nb.click()});atalhos.appendChild(b)});
+  box.appendChild(card('Ir para','',atalhos));
+}
+// ---------- Vendedor (unifica com o Operacional) ----------
+function vVendedor(P,box){
+  vPlano(P,box);
+  const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);
+}
+// ---------- ADM (senha master): cadastro de metas, pendências, marketing e Kommo ----------
+let ADM_SUB='metas';
+function vAdm(P,box){
+  if(!adminOk()){telaSenha(box,'Área ADM da diretoria','Cadastro de metas, pendências, marketing e anúncios e Kommo. Digite a senha master.',async s=>{const h=await sha256hex(SENHA_SALT+s.trim());if(h===MASTER_HASH){try{sessionStorage.setItem('gn_master','1')}catch(e){}render();return true}return false});return}
+  const nav=el('div',{class:'subtabs'});const corpo=el('div',{});
+  [['metas','Cadastro de Metas'],['pendencias','Pendências'],['marketing','Marketing e Anúncios'],['kommo','Kommo ao vivo'],['sair','Sair']].forEach(([v,t])=>{const b=el('button',{class:'btn'+(ADM_SUB===v?' btn-ap':''),type:'button',text:t});
+    b.addEventListener('click',()=>{if(v==='sair'){try{sessionStorage.removeItem('gn_master')}catch(e){}render();return}if(v==='kommo'){const tk=document.getElementById('t-kommo');if(tk)tk.click();return}ADM_SUB=v;render()});nav.appendChild(b)});
+  box.appendChild(nav);box.appendChild(corpo);
+  ({metas:vMetas,pendencias:vPendencias,marketing:vMarketing})[ADM_SUB](P,corpo);
+}
+// ---------- Visão Comercial: mídia paga x faturamento e desenvolvimento do time ----------
+function vComercial(P,box){
+  const C=window.CAMPANHA;const a=P.a,b=P.corte;
+  const fat=vendasPeriodo(a,b);
+  if(!C){box.appendChild(card('Campanhas pagas','Os dados de campanha estão sendo montados pelo robô e aparecem aqui na próxima atualização.'))}
+  else{
+    const meta=C.meta.filter(r=>r[0]>=a&&r[0]<=b);const gasto=meta.reduce((s,r)=>s+r[2],0);
+    const L=C.leads.filter(r=>r[0]>=a&&r[0]<=b);const vend=L.filter(r=>r[8]>0);const rec=vend.reduce((s,r)=>s+r[8],0);const resp=L.filter(r=>r[4]).length;
+    const h1=L.filter(r=>r[5]>=0).map(r=>r[5]).sort((x,y)=>x-y);const med=h1.length?h1[Math.floor(h1.length/2)]:null;const em1h=h1.filter(x=>x<=1).length;
+    const k=el('div',{class:'kpis'});
+    k.appendChild(kpi('Investido em mídia paga',brl(gasto),`Meta Ads no período · ${fat.val?pct(gasto/fat.val):'–'} do faturamento`,{hero:1}));
+    k.appendChild(kpi('Faturamento do período',brl(fat.val),`${nf.format(fat.ped)} pedidos fechados (todas as origens)`));
+    k.appendChild(kpi('Leads das campanhas',nf.format(L.length),`${gasto&&L.length?brl2(gasto/L.length)+' por lead':''} · ${nf.format(resp)} responderam de verdade`));
+    k.appendChild(kpi('Vendas das campanhas',nf.format(vend.length),`${brl(rec)} · ${L.length?pct(vend.length/L.length):'–'} de conversão`));
+    k.appendChild(kpi('Retorno sobre o investido',gasto?(rec/gasto).toLocaleString('pt-BR',{maximumFractionDigits:2})+'x':'–',gasto?`cada R$ 1 investido voltou ${brl2(rec/gasto)} em vendas de leads de campanha`:''));
+    k.appendChild(kpi('1ª resposta (mediana)',med==null?'–':med.toLocaleString('pt-BR',{maximumFractionDigits:1})+' h',`${nf.format(em1h)} de ${nf.format(L.length)} atendidos em até 1 h`));
+    box.appendChild(k);
+    // gráfico diário: investimento x faturamento
+    const dias=[];for(let d=a;d<=b;d=addD(d,1))dias.push(d);
+    if(dias.length<=93){const g=new Map();meta.forEach(r=>g.set(r[0],(g.get(r[0])||0)+r[2]));const fv=new Map();R.forEach(r=>{if(r.s==='Fechado'&&!r.dev&&r.d>=a&&r.d<=b&&r.n!=='Pós graduação')fv.set(r.d,(fv.get(r.d)||0)+r.val)});
+      const c=el('div',{class:'chart'});box.appendChild(card('Investimento x faturamento por dia','Barras: faturamento do dia (pedidos fechados). Linha: investimento em anúncios do Meta no dia.',c));
+      requestAnimationFrame(()=>barras(c,dias.map(fDc),[{nome:'Faturamento',vals:dias.map(d=>fv.get(d)||0)}],brl,{line:{nome:'Investimento em anúncios',vals:dias.map(d=>g.get(d)||0)},tipLabel:i=>fD(dias[i])}))}
+    // por campanha
+    const pc=new Map();meta.forEach(r=>{const o=pc.get(r[1])||{id:r[1],g:0,lm:0,ck:0,cv:0,l:0,v:0,rec:0};o.g+=r[2];o.lm+=r[5];o.ck+=r[7];o.cv+=r[9];pc.set(r[1],o)});
+    L.forEach(r=>{const o=pc.get(r[1])||{id:r[1],g:0,lm:0,ck:0,cv:0,l:0,v:0,rec:0};o.l++;if(r[8]>0){o.v++;o.rec+=r[8]}pc.set(r[1],o)});
+    const nomeC=id=>(C.camps[id]||[])[0]||(String(id).startsWith('form:')?'Formulário '+String(id).slice(5):'Campanha '+id);
+    box.appendChild(card('Por campanha','Leads e vendas contam os leads que chegaram no Kommo pelo anúncio (formulário ou WhatsApp). Campanhas de site levam o cliente ao site: a venda delas aparece no BI Geral.',tabela([
+      {t:'Campanha',k:x=>nomeC(x.id)},{t:'Situação',k:x=>((C.camps[x.id]||[])[2]||'').replace('ACTIVE','Ativa').replace('PAUSED','Pausada')},{t:'Investido',n:1,k:x=>x.g,f:x=>brl(x.g)},
+      {t:'Leads no Kommo',n:1,k:x=>x.l,f:x=>nf.format(x.l)},{t:'Custo por lead',n:1,k:x=>x.l?x.g/x.l:0,f:x=>x.l?brl2(x.g/x.l):'–'},{t:'Vendas',n:1,k:x=>x.v,f:x=>nf.format(x.v)},
+      {t:'Receita',n:1,k:x=>x.rec,f:x=>brl(x.rec)},{t:'Retorno',n:1,k:x=>x.g?x.rec/x.g:0,f:x=>x.g?(x.rec/x.g).toLocaleString('pt-BR',{maximumFractionDigits:2})+'x':'–'}],[...pc.values()].filter(x=>x.g>0||x.l>0),{sort:2,vazio:'Sem campanha no período.'})));
+    // por consultor
+    const pv=new Map();L.forEach(r=>{const o=pv.get(r[3])||{v:r[3],l:0,resp:0,ven:0,rec:0,h:[],h1:0,msgs:0,dc:0};o.l++;o.resp+=r[4];if(r[8]>0){o.ven++;o.rec+=r[8]}if(r[5]>=0){o.h.push(r[5]);if(r[5]<=1)o.h1++}o.msgs+=r[6];o.dc+=r[7];pv.set(r[3],o)});
+    const medv=xs=>{if(!xs.length)return null;const s=xs.slice().sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+    box.appendChild(card('Leads de campanha por consultor','Respondeu = o cliente mandou mensagem escrita (clique em botão não conta). 1ª resposta = horas entre a chegada do lead e a primeira mensagem de uma pessoa da equipe.',tabela([
+      {t:'Consultor(a)',k:x=>x.v},{t:'Leads da campanha',n:1,k:x=>x.l,f:x=>nf.format(x.l)},{t:'Responderam',n:1,k:x=>x.resp,f:x=>nf.format(x.resp)},
+      {t:'Vendas',n:1,k:x=>x.ven,f:x=>nf.format(x.ven)},{t:'Receita',n:1,k:x=>x.rec,f:x=>x.rec?brl(x.rec):'–'},
+      {t:'1ª resposta (mediana)',n:1,k:x=>medv(x.h)??999,f:x=>{const m=medv(x.h);return m==null?'sem contato':m.toLocaleString('pt-BR',{maximumFractionDigits:1})+' h'}},
+      {t:'Atendidos em até 1 h',n:1,k:x=>x.h1,f:x=>nf.format(x.h1)},{t:'Retornos por lead',n:1,k:x=>x.l?x.dc/x.l:0,f:x=>x.l?(x.dc/x.l).toLocaleString('pt-BR',{maximumFractionDigits:1}):'–'}],[...pv.values()],{sort:3,vazio:'Sem leads de campanha no período.'})));
+    // onde estão os leads
+    const et=new Map();L.forEach(r=>{const k2=(r[11]||'')+' · '+r[12];et.set(k2,(et.get(k2)||0)+1)});
+    box.appendChild(card('Onde estão hoje os leads de campanha','Funil e etapa atual no Kommo.',tabela([{t:'Funil · etapa',k:x=>x[0]},{t:'Leads',n:1,k:x=>x[1],f:x=>nf.format(x[1])}],[...et.entries()],{sort:1})));
+    if(C.gerado)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
+  }
+  // ---------- desenvolvimento do time no dia ----------
+  const A=window.ATIV;if(!A)return;
+  const dias=[...new Set(A.vendedor_dia.map(r=>r[0]))].sort();const dRef=dias.filter(d=>d<=hojeReal()).pop();if(!dRef)return;
+  const cy=cicloDe(hojeReal()),ca=cIni(cy),cb=cFim(cy);
+  const ativos=[...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v));
+  const ret=new Map(((window.RETORNO||{}).rows||[]).map(r=>[r[0],r]));
+  const linhas=ativos.map(v=>{
+    const hoje=A.vendedor_dia.filter(r=>r[1]===v&&r[0]===dRef);const sumI=(rs,i)=>rs.reduce((s,r)=>s+(+r[i]||0),0);
+    const d30=A.vendedor_dia.filter(r=>r[1]===v&&r[0]>addD(dRef,-30)&&r[0]<=dRef);const nd=new Set(d30.map(r=>r[0])).size||1;
+    const vd=vendasPeriodo(dRef,dRef,v),vc=vendasPeriodo(ca,hojeReal(),v);const mc=SEM_META.has(v)?0:metaVendPeriodo('ciclo',ca);
+    const ln=KR.filter(r=>r.v===v&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
+    return {v,env:sumI(hoje,2),envM:sumI(d30,2)/nd,conv:sumI(hoje,3),convM:sumI(d30,3)/nd,r15:sumI(hoje,4),nr:sumI(hoje,7),min:sumI(hoje,6),vd:vd.val,vp:vd.ped,vc:vc.val,mc,ln,ab:+rt[1]||0,p25:+rt[5]||0};
+  });
+  box.appendChild(card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Atividade no WhatsApp do Kommo no dia, resultado no Setti e carteira no funil Comercial. Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
+    {t:'Consultor',k:x=>x.v},
+    {t:'Mensagens enviadas',n:1,k:x=>x.env,f:x=>el('span',{html:`<b>${nf.format(x.env)}</b><br><small>média ${nf.format(Math.round(x.envM))}/dia</small>`})},
+    {t:'Conversas',n:1,k:x=>x.conv,f:x=>el('span',{html:`<b>${nf.format(x.conv)}</b><br><small>média ${nf.format(Math.round(x.convM))}/dia</small>`})},
+    {t:'Resposta em até 15 min',n:1,k:x=>x.nr?x.r15/x.nr:-1,f:x=>x.nr?el('span',{html:`<b>${pct(x.r15/x.nr)}</b><br><small>${x.nr} esperas · média ${Math.round(x.min/x.nr)} min</small>`}):'–'},
+    {t:'Vendeu no dia',n:1,k:x=>x.vd,f:x=>el('span',{html:`<b>${brl(x.vd)}</b><br><small>${x.vp} pedido(s)</small>`})},
+    {t:'Ciclo até agora',n:1,k:x=>x.vc,f:x=>el('span',{html:`<b>${brl(x.vc)}</b><br><small>${x.mc?pct(x.vc/x.mc)+' da meta':'sem meta individual'}</small>`})},
+    {t:'Leads novos no ciclo',n:1,k:x=>x.ln,f:x=>nf.format(x.ln)},
+    {t:'Leads abertos',n:1,k:x=>x.ab,f:x=>nf.format(x.ab)},
+    {t:'Sem retorno há 25+ dias',n:1,k:x=>x.p25,f:x=>el('span',{class:'pill '+(x.p25>50?'p-bad':x.p25?'p-warn':'p-ok'),text:nf.format(x.p25)})}],linhas,{sort:5})));
+  box.appendChild(cardCorrida(hojeReal()));
+}
+
+const VIEWS={home:vHome,comercial:vComercial,plano:vVendedor,geral:vGeral,equipe:vEquipe,produtos:vInteligencia,leads:vLeads,pagamento:vPagamento,cancelamentos:vCancelamentos,adm:vAdm};
 function render(){
   const P=periodo();
   const nomeV=ST.vend||'toda a equipe',nomeP=(ST.prod||'todos os produtos')+(ST.nat?' · '+ST.nat:'');
