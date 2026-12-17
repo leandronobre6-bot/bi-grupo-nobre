@@ -108,8 +108,10 @@ async function main() {
   let totalAbertos = 0;
   for (const [pid, p] of alvos) {
     const leads = await leadsDoFunil(pid);
+    const etq = {};
     for (const l of leads) {
       if (l.status_id === WON || l.status_id === LOST) continue; // so abertos
+      if (p.name === 'Comercial') { const e0 = p.statuses[l.status_id] || l.status_id; etq[e0] = (etq[e0] || 0) + 1; }
       totalAbertos++;
       const vend = normVend(users[l.responsible_user_id] || '');
       const etapa = p.statuses[l.status_id] || ('status ' + l.status_id);
@@ -118,6 +120,7 @@ async function main() {
       const dias = horasParado / 24;
       const price = Number(l.price) || 0;
       filaRows.push([vend, l.id, p.name, etapa, 0, horasParado, horasParado, price, classeFila(p.name, etapa)]);
+      if (p.name !== 'Comercial') continue; // RETORNO (abertos e sem retorno) e so do funil Comercial (decisao de 17/12/2026)
       if (!ret[vend]) ret[vend] = { ativos: 0, s3: 0, s6: 0, s15: 0, s25: 0, s10: 0, s20: 0 };
       ret[vend].ativos++;
       if (dias >= 3) ret[vend].s3++;
@@ -127,6 +130,7 @@ async function main() {
       if (dias >= 10) ret[vend].s10++;
       if (dias >= 20) ret[vend].s20++;
     }
+    if (p.name === 'Comercial') console.log('Comercial, abertos por etapa: ' + JSON.stringify(etq));
   }
   // FILA = lista ACIONAVEL (nao o backlog morto inteiro): leads com valor, parados ate 30 dias.
   // Equilibrada por vendedor (ate 130 por vendedor, os mais parados primeiro) para cada painel ter dados
