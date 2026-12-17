@@ -127,6 +127,7 @@ async function main() {
   const key = (d, v) => d + '|' + v;
   const bump = (d, v, f, x) => { const k = key(d, v); if (!ag[k]) ag[k] = { dia: d, vend: v, enviadas: 0, leads: new Set(), r15: 0, r60: 0, somaMin: 0, nResp: 0 }; ag[k][f] = f === 'leads' ? ag[k].leads.add(x) : ag[k][f] + x; };
   const horaAg = {}; // hora -> enviadas
+  const horaConv = {}, horaR15 = {}; // hora em que o cliente escreveu -> esperas e respondidas em 15 min
   let somaGlobal = [], respondidasTot = 0;
   for (const lead of Object.keys(porLead)) {
     if (filtroLead && !filtroLead(lead)) continue;
@@ -146,13 +147,14 @@ async function main() {
       if (delta < 0 || delta > 24 * 60) continue;
       const v = out.user; if (!v || NAO_VEND.has(v)) continue;
       const d = diaBRT(out.ts);
+      { const hh = horaBRT(msgs[i].ts); horaConv[hh] = (horaConv[hh] || 0) + 1; if (delta <= 15) horaR15[hh] = (horaR15[hh] || 0) + 1; }
       bump(d, v, 'r15', delta <= 15 ? 1 : 0); bump(d, v, 'r60', delta <= 60 ? 1 : 0);
       bump(d, v, 'somaMin', Math.min(delta, 24 * 60)); bump(d, v, 'nResp', 1);
       somaGlobal.push(delta); respondidasTot++;
     }
   }
   const rows = Object.values(ag).map(a => [a.dia, a.vend, a.enviadas, a.leads.size, a.r15, a.r60, Math.round(a.somaMin), a.nResp, 1]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
-  return { rows, horaAg, somaGlobal, respondidasTot };
+  return { rows, horaAg, horaConv, horaR15, somaGlobal, respondidasTot };
   }
   const tudo = agrega(null);
   const rows = tudo.rows, horaAg = tudo.horaAg, somaGlobal = tudo.somaGlobal, respondidasTot = tudo.respondidasTot;
@@ -160,7 +162,7 @@ async function main() {
   console.log('ATIV so do funil Comercial: ' + rowsCom.length + ' linhas (dia x vendedor)');
   somaGlobal.sort((a, b) => a - b);
   const mediana = somaGlobal.length ? Math.round(somaGlobal[Math.floor(somaGlobal.length / 2)] * 10) / 10 : 0;
-  const hora = Array.from({ length: 24 }, (_, h) => [h, horaAg[h] || 0]);
+  const hora = Array.from({ length: 24 }, (_, h) => [h, (tudo.horaConv || {})[h] || 0, (tudo.horaR15 || {})[h] || 0, horaAg[h] || 0]); // [hora, esperas do cliente, respondidas em 15 min, enviadas]
 
   // INDIC: le as notas "INDICACAO_BOT" que o robo do Kommo (Salesbot) coloca no lead quando o cliente
   // menciona indicacao na conversa. Cada nota ja traz responsible_user_id (vendedor) e entity_id (lead).
