@@ -7,6 +7,7 @@ body:not(.modo-geral) .so-geral{display:none!important}
 .home-at{display:flex;flex-wrap:wrap;gap:8px}.subtabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .sec-t{font-family:Poppins,sans-serif;font-size:18px;color:#5C1414;margin:26px 0 8px}
 .corrida{display:grid;gap:8px}.cr-l{display:grid;grid-template-columns:170px 1fr 110px 150px;gap:10px;align-items:center}.cr-l .bar{margin:0}.cr-v{font-weight:600;text-align:right}
+.cofre-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:1px solid #eadfdb;border-radius:10px;padding:8px 12px;margin:4px 0 12px}
 @media (max-width:640px){.cr-l{grid-template-columns:1fr auto}.cr-l .bar{grid-column:1/-1;order:3}.hm-q{font-size:17px}}
 </style>
 </head><body>
@@ -1793,11 +1794,48 @@ function cardMixProdutos(){
     {t:'Vendedor',k:x=>x.v},{t:'Produto',k:x=>x.p},{t:'Meta do ciclo',n:1,k:x=>x.m,f:x=>nf.format(x.m)},{t:'Vendidos no ciclo',n:1,k:x=>x.uc,f:x=>nf.format(x.uc)},
     {t:'Atingido',n:1,k:x=>x.f,f:x=>el('span',{class:'pill '+(x.f>=1?'p-ok':x.f>=.5?'p-warn':'p-bad'),text:pct(x.f)})},{t:'Faltam',n:1,k:x=>Math.max(0,x.m-x.uc),f:x=>nf.format(Math.max(0,x.m-x.uc))},{t:'Vendidos no mês',n:1,k:x=>x.um,f:x=>nf.format(x.um)}],linhas,{vazio:'Escolha um vendedor.'}));
 }
-// ---------- Vendedor (unifica com o Operacional) ----------
+// ---------- cofre: senha por vendedor e senha master (dados com nome de cliente vão cifrados) ----------
+const COFRE={chaves:null,pessoa:null,priv:null};
+const _u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function cofreChaves(){if(COFRE.chaves)return COFRE.chaves;const r=await fetch('data/chaves.json?t='+Math.floor(Date.now()/36e5),{cache:'no-store'});COFRE.chaves=(await r.json()).pessoas;return COFRE.chaves}
+async function cofreAbre(nome,k,senha){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveKey']);
+  const kw=await crypto.subtle.deriveKey({name:'PBKDF2',salt:_u8(k.salt),iterations:k.iter||210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pk=await crypto.subtle.decrypt({name:'AES-GCM',iv:_u8(k.iv)},kw,_u8(k.priv));
+  return crypto.subtle.importKey('pkcs8',pk,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+}
+async function cofreEntra(senha){
+  senha=String(senha||'').trim();if(!senha)return false;const ch=await cofreChaves();
+  for(const [nome,k] of Object.entries(ch)){try{const priv=await cofreAbre(nome,k,senha);COFRE.pessoa=nome;COFRE.priv=priv;
+    try{const pk=await crypto.subtle.exportKey('pkcs8',priv);sessionStorage.setItem('gn_cofre',JSON.stringify({p:nome,k:btoa(String.fromCharCode(...new Uint8Array(pk)))}))}catch(e){}
+    if(nome==='__master'){try{sessionStorage.setItem('gn_master','1')}catch(e){}}return true}catch(e){}}
+  return false;
+}
+async function cofreRetoma(){if(COFRE.priv)return true;try{const s=JSON.parse(sessionStorage.getItem('gn_cofre')||'null');if(!s)return false;COFRE.priv=await crypto.subtle.importKey('pkcs8',_u8(s.k),{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);COFRE.pessoa=s.p;return true}catch(e){return false}}
+function cofreSai(){COFRE.pessoa=null;COFRE.priv=null;try{sessionStorage.removeItem('gn_cofre');sessionStorage.removeItem('gn_master')}catch(e){}}
+async function cofreDecifra(pac){
+  const epk=await crypto.subtle.importKey('raw',_u8(pac.epk),{name:'ECDH',namedCurve:'P-256'},false,[]);
+  const k=await crypto.subtle.deriveKey({name:'ECDH',public:epk},COFRE.priv,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:_u8(pac.iv)},k,_u8(pac.ct))));
+}
+const ehMaster=()=>COFRE.pessoa==='__master';
+function barraCofre(box,depois){const nome=ehMaster()?'Diretoria (senha master)':COFRE.pessoa;const b=el('button',{class:'btn',type:'button',text:'Sair'});b.addEventListener('click',()=>{cofreSai();(depois||render)()});
+  box.appendChild(el('div',{class:'cofre-bar'},el('span',{html:`Você entrou como <b>${esc(nome)}</b>.`}),b))}
+function pedeSenhaCofre(box,titulo,texto,depois){telaSenha(box,titulo,texto,async s=>{const ok=await cofreEntra(s);if(ok)(depois||render)();return ok})}
+
+// ---------- Vendedor (unifica com o Operacional), aberto por senha ----------
 function vVendedor(P,box){
-  vPlano(P,box);
-  box.appendChild(cardMixProdutos());
-  const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);
+  if(!COFRE.priv){
+    let tem=false;try{tem=!!sessionStorage.getItem('gn_cofre')}catch(e){}
+    if(tem){box.appendChild(el('div',{class:'empty',text:'Abrindo…'}));cofreRetoma().then(()=>render());return}
+    pedeSenhaCofre(box,'Página do vendedor','Cada vendedor vê só os próprios números. Digite a sua senha. A diretoria entra com a senha master e vê todos.');return;
+  }
+  barraCofre(box);
+  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);return}
+  const sv=ST.vend;ST.vend=COFRE.pessoa;
+  try{const ini=box.childNodes.length;vPlano(P,box);const c0=box.childNodes[ini];if(c0&&c0.querySelector&&/Escolha o seu nome/.test((c0.querySelector('h3')||{}).textContent||''))c0.remove();
+    box.appendChild(cardMixProdutos());const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);}
+  finally{ST.vend=sv}
 }
 // ---------- ADM (senha master): cadastro de metas, pendências, marketing e Kommo ----------
 let ADM_SUB='metas';
@@ -1935,6 +1973,29 @@ function init(){
     window.claude.use('sample').then(s=>{if(s){sample=s;if(ST.view==='geral')render()}});
   }
 }
+
+// ---------- Principia: alunos com nome e telefone, por senha (cada vendedor vê só os seus) ----------
+let _pcDados=null;
+async function principiaCofre(){
+  const sec=document.getElementById('v-principia');if(!sec)return;
+  let box=document.getElementById('pv-cofre');if(!box){box=el('div',{id:'pv-cofre'});sec.insertBefore(box,sec.firstChild)}
+  box.textContent='';
+  if(!COFRE.priv&&!(await cofreRetoma())){pedeSenhaCofre(box,'Seus alunos na Principia','Com a sua senha aparecem nome e telefone dos seus alunos na Principia. A senha master mostra todos.',principiaCofre);return}
+  barraCofre(box,principiaCofre);
+  try{
+    if(!_pcDados){const r=await fetch('data/principia_cripto.json?t='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('sem arquivo');_pcDados=await r.json()}
+    const pac=_pcDados.pacotes[COFRE.pessoa];if(!pac){box.appendChild(card('Seus alunos na Principia','Nenhum aluno ligado a este acesso.'));return}
+    const d=await cofreDecifra(pac);
+    const ls=(d.linhas||[]).slice().sort((a,b)=>(b.ms||0)-(a.ms||0));
+    const grp=g=>({cancelado:'p-bad',efetivada:'p-ok',efetivado:'p-ok',andamento:'p-warn'}[String(g||'').toLowerCase()]||'p-mute');
+    box.appendChild(card(`Alunos na Principia: ${ehMaster()?'todos os vendedores':esc(COFRE.pessoa)}`,`Painel da Principia atualizado em ${_pcDados.atualizado_painel||_pcDados.gerado}. Só quem tem a senha vê nome e telefone.`,tabela([
+      {t:'Data',k:x=>x.ms||0,f:x=>x.ms?new Date(x.ms).toLocaleDateString('pt-BR'):''},{t:'Aluno',k:x=>x.nome},{t:'Telefone',k:x=>x.tel},{t:'Curso',k:x=>x.curso},
+      ...(ehMaster()?[{t:'Vendedor',k:x=>x.vendedor}]:[]),{t:'Valor',n:1,k:x=>+x.valor||0,f:x=>brl2(+x.valor||0)},{t:'Forma',k:x=>x.forma},
+      {t:'Situação',k:x=>x.status,f:x=>el('span',{class:'pill '+grp(x.grupo),text:x.status||'–'})}],ls,{sort:0,vazio:'Nenhum aluno seu na Principia agora.'})));
+  }catch(e){box.appendChild(card('Seus alunos na Principia','Os dados com nome dos alunos entram na próxima atualização da Principia.'))}
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#t-principia');if(b)setTimeout(principiaCofre,250)});
+if(location.hash==='#principia')setTimeout(principiaCofre,800);
 init();
 })();
 
