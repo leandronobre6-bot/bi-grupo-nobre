@@ -1776,9 +1776,6 @@ function vHome(P,box){
   const restam=Math.max(0,diff(d,cb));k.appendChild(kpi('Dias para fechar o ciclo',String(restam),restam?`termina em ${fD(cb)}`:'último dia do ciclo'));
   box.appendChild(k);
   box.appendChild(cardCorrida(d));
-  const atalhos=el('div',{class:'home-at'});
-  [['comercial','Visão Comercial'],['geral','Visão Geral'],['plano','Vendedor'],['principia','Principia'],['produtos','Produto'],['equipe','Metas']].forEach(([v,t])=>{const b=el('button',{class:'btn',type:'button',text:t});b.addEventListener('click',()=>{const nb=document.querySelector(`nav.tabs button[data-v="${v}"]`);if(nb)nb.click()});atalhos.appendChild(b)});
-  box.appendChild(card('Ir para','',atalhos));
 }
 // ---------- meta de produtos por vendedor (unidades por ciclo, decisão de 17/12/2026) ----------
 const META_PROD=[
