@@ -211,30 +211,23 @@ async function aplicar() {
   // 4) conversas de cada lead (eventos de mensagem)
   const ev = {};
   const ids = camp.map(x => x.l.id);
-  // eventos de mensagem por lote de leads (10 por consulta), so dos leads de campanha
-  const lotes = []; for (let i = 0; i < ids.length; i += 10) lotes.push(ids.slice(i, i + 10));
-  let fmt = null;
-  const formatos = [q => `filter[entity]=lead&${q}`, q => `filter[entity][]=lead&${q}`, q => `filter[entity]=leads&${q}`];
-  for (const lote of lotes) {
-    const q = lote.map(id => 'filter[entity_id][]=' + id).join('&');
-    const tenta = fmt === null ? formatos.map((f, i) => i) : [fmt];
-    for (const fi of tenta) {
-      let achou = 0;
-      for (const tipo of ['incoming_chat_message', 'outgoing_chat_message']) {
-        for (let p = 1; p <= 10; p++) {
-          const j = await kget(`/api/v4/events?${formatos[fi](q)}&filter[type]=${tipo}&page=${p}&limit=100`);
-          const es = (j._embedded && j._embedded.events) || [];
-          for (const e of es) {
-            achou++;
-            let txt = ''; try { txt = String(e.value_after[0].message.text || ''); } catch (x) {}
-            (ev[e.entity_id] = ev[e.entity_id] || []).push({ ts: e.created_at, dir: tipo === 'outgoing_chat_message' ? 'out' : 'in', hum: tipo === 'outgoing_chat_message' && Number(e.created_by) > 0, txt: txt.trim().toLowerCase().slice(0, 80) });
-          }
-          if (es.length < 100) break;
-        }
+  // eventos de mensagem do periodo (leitura geral, como o robo de atividade) filtrados pelos leads de campanha
+  // (o filtro de eventos por lead da API do Kommo nao devolve as mensagens do WhatsApp)
+  const alvo = new Set(ids.map(String));
+  for (const tipo of ['incoming_chat_message', 'outgoing_chat_message']) {
+    let lidos = 0;
+    for (let p = 1; p <= 700; p++) {
+      let j; try { j = await kget(`/api/v4/events?filter[type]=${tipo}&filter[created_at][from]=${since}&page=${p}&limit=250`); } catch (e) { console.log('  ' + tipo + ' parou na pag ' + p); break; }
+      const es = (j._embedded && j._embedded.events) || [];
+      lidos += es.length;
+      for (const e of es) {
+        if (e.entity_type !== 'lead' || !alvo.has(String(e.entity_id))) continue;
+        let txt = ''; try { txt = String(e.value_after[0].message.text || ''); } catch (x) {}
+        (ev[e.entity_id] = ev[e.entity_id] || []).push({ ts: e.created_at, dir: tipo === 'outgoing_chat_message' ? 'out' : 'in', hum: tipo === 'outgoing_chat_message' && Number(e.created_by) > 0, txt: txt.trim().toLowerCase().slice(0, 80) });
       }
-      if (achou && fmt === null) { fmt = fi; console.log('  formato de filtro de eventos que funciona: ' + fi); }
-      if (fmt !== null) break;
+      if (es.length < 250) break;
     }
+    console.log('  ' + tipo + ': ' + lidos + ' eventos lidos no periodo');
   }
   console.log('Eventos de mensagem lidos: ' + Object.values(ev).reduce((n, a) => n + a.length, 0) + ' em ' + Object.keys(ev).length + ' leads');
   // textos de botao: mesma frase curta repetida por varios leads conta como clique, nao como resposta
