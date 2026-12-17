@@ -397,9 +397,12 @@ function histRows(){
       const dv=gs[key+'|1'];if(dv&&tot){const dt=dv.reduce((s,r)=>s+r.np,0);dist(dv,Math.max(dv.length?1:0,Math.round(dt*alvo/tot)))}}}
   return out;
 }
+// vendas pelo site (pagamento no site, sem vendedor da equipe) ficam só no BI Geral (decisão de 17/12/2026)
+window.__MODO_GERAL=/[?&]modo=geral\b/.test(location.search);
+const ehVendaSite=r=>(r.cond==='Pagamento Site'||r.cond==='Site Nobreplay')&&['Grupo Nobre','Formação de Turmas e Grupos','Formação Grupos','Sem vendedor','Secretaria'].includes(r.v);
 // fora do BI por decisão da gestão (17/12/2026): Israel é do administrativo, nenhum dado dele entra
 const FORA_BI=new Set(['Israel Camargo','Israel Augusto','Israel']);
-const CASA=new Set(['Leandro Nobre','Julio Cesar']);const R=V.rows.map(r=>({d:r[0],p:r[1],v:CASA.has(DM.vendedor[r[2]])?'Grupo Nobre':DM.vendedor[r[2]],vo:DM.vendedor[r[2]],c:DM.curso[r[3]],n:DM.natureza[r[4]],s:DM.status[r[5]],cond:DM.condicao[r[6]],f:DM.forma[r[7]],uf:DM.uf[r[8]],val:+r[9],tab:+r[10],dev:r[11],ci:(DM.cidade&&r[12]>=0?DM.cidade[r[12]]:'')||'',par:(DM.parcelas&&r[13]>=0?DM.parcelas[r[13]]:'')||'',acr:+(r[14]||0),jur:(+(r[14]||0)>0?Math.max(0,+r[10]-+r[9]):0),mat:+(r[15]||0),fch:typeof r[16]==='string'?r[16]:''})).concat(histRows()).filter(r=>!FORA_BI.has(r.vo||r.v));
+const CASA=new Set(['Leandro Nobre','Julio Cesar']);const R=V.rows.map(r=>({d:r[0],p:r[1],v:CASA.has(DM.vendedor[r[2]])?'Grupo Nobre':DM.vendedor[r[2]],vo:DM.vendedor[r[2]],c:DM.curso[r[3]],n:DM.natureza[r[4]],s:DM.status[r[5]],cond:DM.condicao[r[6]],f:DM.forma[r[7]],uf:DM.uf[r[8]],val:+r[9],tab:+r[10],dev:r[11],ci:(DM.cidade&&r[12]>=0?DM.cidade[r[12]]:'')||'',par:(DM.parcelas&&r[13]>=0?DM.parcelas[r[13]]:'')||'',acr:+(r[14]||0),jur:(+(r[14]||0)>0?Math.max(0,+r[10]-+r[9]):0),mat:+(r[15]||0),fch:typeof r[16]==='string'?r[16]:''})).concat(histRows()).filter(r=>!FORA_BI.has(r.vo||r.v)&&(window.__MODO_GERAL||!ehVendaSite(r)));
 const npd=rs=>{let n=0;const s=new Set();for(const r of rs){if(r.hist)n+=r.np;else s.add(r.p)}return n+s.size};
 const HOJE=R.reduce((m,r)=>r.d>m?r.d:m,'0');
 const D0=R.reduce((m,r)=>r.d<m?r.d:m,'9');

@@ -300,6 +300,7 @@ const apiOrd=n=>n==='Cobrança'?99:+n.replace('API ','');
 
 // ---------- abas ----------
 const ABAS={
+'BI Comercial completo':()=>{C.appendChild(el('<div class="box" style="padding:0;overflow:hidden"><iframe src="comercial.html?modo=geral" title="BI Comercial completo" style="width:100%;height:calc(100vh - 140px);min-height:720px;border:0;display:block"></iframe></div>'))},
 'Resumo':(r,a)=>{
   const ef=prEf(r),efA=prEf(a),st=siteR(r),stA=siteR(a),m=waM(r),mA=waM(a),y=ytR(r),yA=ytR(a),ig=igR(r),igA=igR(a),ld=ldR(r),ldA=ldR(a);
   titulo('Vendas');
@@ -558,7 +559,7 @@ const ABAS={
   if(B.setti_forma_mes)tabela(g3,'Forma de pagamento','Pedidos e faturamento por forma.',[{t:'Forma'},{t:'Pedidos',n:1},{t:'Faturamento',n:1}],linhas(ag('setti_forma_mes',2,3),20));
 },
 'Nobreplay':(r,a)=>{
-  titulo('Vendas do site (Magento, descontinuado)');ABAS['Venda Site'](r,a);titulo('Nobreplay');
+  titulo('Nobreplay');
   if(!B.np_tx_mes){C.appendChild(el('<div class="box"><div class="empty">Os números da Nobreplay entram na próxima atualização.</div></div>'));return}
   const tx=B.np_tx_mes.filter(x=>mInR(x[0],r)),txA=B.np_tx_mes.filter(x=>mInR(x[0],a));const ap=x=>x[2]==='Aprovado';
   const v=soma(tx,x=>x[5],ap),q=soma(tx,x=>x[4],ap);const I=B.np_info||{};
@@ -603,7 +604,7 @@ const ABAS={
   const ini=snap(addD(r.de,-1)),fim=snap(r.ate);
   const totBlog=BP.reduce((s0,x)=>s0+x[2],0);
   const ganho=(ini&&fim)?Object.keys(fim.M).reduce((s0,k)=>s0+(fim.M[k]-(ini.M[k]||0)),0):null;
-  kpis([{l:'Posts publicados no período',val:soma(B.blog_mes.filter(x=>mInR(x[0],r)),x=>x[1],all),s:'pelo painel Magento, meses inteiros'},{l:'Visualizações do blog (total)',val:totBlog,hero:1,s:'contador do próprio blog, desde a publicação'},{l:'Posts publicados',val:BP.length},{l:'Visualizações por post',val:BP.length?totBlog/BP.length:0},{l:'Visualizações ganhas no período',val:ganho===null?0:ganho,fmt:v=>ganho===null?'—':nf.format(v),s:ganho===null?'o painel guarda a contagem diária desde 18/10/2026':'diferença entre as contagens do início e do fim do período'}]);
+  kpis([{l:'Posts publicados no período',val:soma(B.blog_mes.filter(x=>mInR(x[0],r)),x=>x[1],all),s:'blog do site, meses inteiros'},{l:'Visualizações do blog (total)',val:totBlog,hero:1,s:'contador do próprio blog, desde a publicação'},{l:'Posts publicados',val:BP.length},{l:'Visualizações por post',val:BP.length?totBlog/BP.length:0},{l:'Visualizações ganhas no período',val:ganho===null?0:ganho,fmt:v=>ganho===null?'—':nf.format(v),s:ganho===null?'o painel guarda a contagem diária desde 18/10/2026':'diferença entre as contagens do início e do fim do período'}]);
   const TB=new Map();BP.forEach(x=>{const o=TB.get(x[1])||{v:0,n:0};o.v+=x[2];o.n++;TB.set(x[1],o)});const tb=[...TB.entries()].sort((a,b)=>b[1].v-a[1].v);const mxB=tb.length?tb[0][1].v:1;
   const gB=grade();
   tabela(gB,'Visualizações por tema','Soma do contador de visualizações de todos os posts de cada tema.',[{t:'Tema'},{t:'Posts',n:1},{t:'Visualizações',n:1},{t:'Por post',n:1}].concat(ganho===null?[]:[{t:'Ganhas no período',n:1}]),tb.map(([t,o])=>[`${esc(t)}<div class="bar" style="width:${(o.v/mxB*100).toFixed(1)}%"></div>`,nf.format(o.n),nf.format(o.v),nf.format(Math.round(o.v/o.n))].concat(ganho===null?[]:[nf.format((fim.M[t]||0)-((ini&&ini.M[t])||0))])));
@@ -697,10 +698,8 @@ const ABAS={
    ['WhatsApp API oficial','Kommo (envios e custo) e Meta (cobranças no cartão)','ok','Desde mai/2026','https://business.facebook.com/'],
    ['Meta Business (acessos)','Usuários e permissões do negócio no Meta. Só referência, não gera números','ok','Link de consulta','https://business.facebook.com/latest/settings/business_users/?business_id=144548844017936'],
    ['Leads do site','Planilha "Ver preço" do site novo','ok','Desde out/2026','https://docs.google.com/spreadsheets/d/1h2vSyiHlhR6YvMfrY4LKjeCqHQgtfRsVyfMit_V5CUA/edit?gid=476677832#gid=476677832'],
-   ['Venda Site','Painel Magento (site nobreeducacao.com.br)','ok','Desde dez/2023','https://nobreeducacao.com.br/adminpanel/admin/dashboard/'],
    ['Nobreplay','Plataforma antiga de cursos: transações, produtos, matrículas, alunos e cursos','ok','Desde jul/2020','https://nobreplay.com.br/adm/financial/transactions'],
-   ['Thinkr (site novo)','Plataforma do site picc.com.br: alunos, pedidos e acessos','wait','Entra quando o cadastro de alunos terminar','https://grupo-nobre.edu.thinkr.com.br/admin/alunos/ver_cursos/00000000011'],
-   ['Suporte Site (webhook Thinkr)','Arquivo thinkr_bi.json no Google Drive, gravado pelo robô Robo Thinkr Grupo Nobre a cada aviso da Thinkr (pedidos e problemas em aula; cursos gratuitos ficam fora)','ok','Desde 12/11/2026','https://drive.google.com/file/d/1HpKAQS_LOL7nlIUPgoTeJlVZetEekmwl/view'],
+   ['Thinkr (site novo)','Plataforma do site nobreeducacao.com.br: alunos, pedidos e acessos','wait','Entra quando o cadastro de alunos terminar','https://grupo-nobre.edu.thinkr.com.br/admin/alunos/ver_cursos/00000000011'],
    ['YouTube','YouTube Studio, canal @gruponobreeducacao','ok','Desde 2012','https://www.youtube.com/@gruponobreeducacao'],
    ['YouTube por formato','Shorts e vídeos longos','ok','Desde jan/2023','https://www.youtube.com/@gruponobreeducacao'],
    ['Instagram','@nobreeducacao: posts, visualizações, alcance, visitas, interações e seguidores','ok','Posts desde nov/2021; conta por dia desde jan/2026','https://www.instagram.com/nobreeducacao/'],
@@ -714,7 +713,7 @@ const ABAS={
   tabela(C,'De onde vêm os números','Todo dia o painel lê de novo todo o histórico de cada fonte, então qualquer correção feita em data antiga aparece aqui. Clique no nome para abrir a fonte (cada uma pede o seu próprio acesso).',[{t:'Canal'},{t:'Origem'},{t:'Situação'},{t:'Histórico'}],F.map(f=>[`<a href="${esc(f[4])}" target="_blank" rel="noopener"><b>${esc(f[0])}</b></a>`,esc(f[1]),`<span class="pill ${f[2]}">${f[2]==='ok'?'Conectado':'Pendente'}</span>`,esc(f[3])]));
 }
 };
-const ORDEM=['Resumo','Principia','Kommo','WhatsApp API','Leads do site','Vendas Setti','Nobreplay','Blog','Google ao vivo','Suporte Site','Acessos ao site','YouTube','Instagram','Facebook','TikTok','LinkedIn','Anúncios','Fontes'];
+const ORDEM=['Resumo','BI Comercial completo','Principia','Kommo','WhatsApp API','Leads do site','Vendas Setti','Nobreplay','Blog','Google ao vivo','Acessos ao site','YouTube','Instagram','Facebook','TikTok','LinkedIn','Anúncios','Fontes'];
 let aba='Resumo';try{const h=decodeURIComponent(location.hash.slice(1));const k=ORDEM.find(o=>o.replace(/\s/g,'-').toLowerCase()===h);if(k)aba=k;else{const sv=localStorage.getItem('gn_bi_aba');if(sv&&ABAS[sv])aba=sv}}catch(e){}
 
 // ---------- filtros ----------
@@ -734,7 +733,7 @@ fM.onchange=mesAno;fA.onchange=mesAno;
 fD.onchange=()=>{if(fD.value){S.de=fD.value;if(S.de>S.ate)S.ate=S.de;S.preset='custom';render()}};
 fT.onchange=()=>{if(fT.value){S.ate=fT.value;if(S.ate<S.de)S.de=S.ate;S.preset='custom';render()}};
 
-const GRUPOS=[['Visão geral',['Resumo']],['Vendas',['Principia','Vendas Setti','Nobreplay']],['Comercial e atendimento',['Kommo','WhatsApp API','Leads do site']],['Marketing e site',['Anúncios','Google ao vivo','Acessos ao site','Blog','Suporte Site']],['Redes sociais',['Instagram','Facebook','YouTube','TikTok','LinkedIn']],['Sobre os dados',['Fontes']]];
+const GRUPOS=[['Visão geral',['Resumo']],['Comercial',['BI Comercial completo']],['Vendas',['Principia','Vendas Setti','Nobreplay']],['Comercial e atendimento',['Kommo','WhatsApp API','Leads do site']],['Marketing e site',['Anúncios','Google ao vivo','Acessos ao site','Blog']],['Redes sociais',['Instagram','Facebook','YouTube','TikTok','LinkedIn']],['Sobre os dados',['Fontes']]];
 function tabs(){const t=$('#tabs');t.innerHTML='';const ORD2=GRUPOS.flatMap(g=>g[1]).filter(n=>ABAS[n]);ORDEM.forEach(n=>{if(!ORD2.includes(n))ORD2.push(n)});let gi=-1;ORD2.forEach(n=>{const g=GRUPOS.findIndex(x=>x[1].includes(n));if(g!==gi&&g>=0){gi=g;const h=document.createElement('span');h.className='grp-t';h.setAttribute('aria-hidden','true');h.textContent=GRUPOS[g][0];t.appendChild(h)}const b=document.createElement('button');b.type='button';b.role='tab';b.textContent=n;b.setAttribute('aria-selected',n===aba);b.onclick=()=>{aba=n;try{localStorage.setItem('gn_bi_aba',n);history.replaceState(null,'','#'+n.replace(/\s/g,'-').toLowerCase())}catch(e){}render();window.scrollTo({top:0})};t.appendChild(b)});setas();const at=t.querySelector('[aria-selected=true]');if(at&&t.scrollWidth>t.clientWidth){t.scrollLeft=Math.max(0,at.offsetLeft-t.clientWidth/2+at.offsetWidth/2)}}
 function setas(){const t=$('#tabs'),e=$('#tab-esq'),d=$('#tab-dir');if(!t||!e)return;e.disabled=t.scrollLeft<=4;d.disabled=t.scrollLeft+t.clientWidth>=t.scrollWidth-4}
 $('#tab-esq').onclick=()=>{const t=$('#tabs');t.scrollBy({left:-t.clientWidth*.7})};$('#tab-dir').onclick=()=>{const t=$('#tabs');t.scrollBy({left:t.clientWidth*.7})};$('#tabs').addEventListener('scroll',setas,{passive:true});addEventListener('resize',setas);
