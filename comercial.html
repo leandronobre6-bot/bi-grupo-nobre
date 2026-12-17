@@ -1967,7 +1967,7 @@ function vComercial(P,box,modo){
     // onde estão os leads
     const et=new Map();L.forEach(r=>{const k2=(r[11]||'')+' · '+r[12];et.set(k2,(et.get(k2)||0)+1)});
     box.appendChild(card('Onde estão hoje os leads de campanha','Funil e etapa atual no Kommo.',tabela([{t:'Funil · etapa',k:x=>x[0]},{t:'Leads',n:1,k:x=>x[1],f:x=>nf.format(x[1])}],[...et.entries()],{sort:1})));
-    if(C.gerado)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
+    if(C.gerado&&ADMC)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
   }
   box.appendChild(cardMixAno());
 }
