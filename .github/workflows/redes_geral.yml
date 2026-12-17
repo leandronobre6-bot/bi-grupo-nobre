@@ -1,0 +1,41 @@
+name: Robo redes do BI Geral (Instagram e Facebook por dia)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir | apply = atualizar"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "39 1-23/2 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: robo-geral
+  cancel-in-progress: false
+jobs:
+  redes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instagram e Facebook por dia (API Meta)
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          RG_MODE: ${{ github.event.inputs.mode || 'apply' }}
+        run: node build/redes_geral.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || 'apply') == 'apply' }}
+        run: |
+          set -e
+          node build/check_pii.js geral.html
+          node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          git add geral.html data/version.json
+          git commit -m "Atualiza Instagram e Facebook do BI Geral (API Meta)" || { echo "nada a commitar"; exit 0; }
+          for i in 1 2 3; do
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, rebase e tenta de novo ($i)"; git fetch origin && git rebase -X ours origin/main || git rebase --abort
+          done
+          echo "push falhou apos retries"; exit 1
