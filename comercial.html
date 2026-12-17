@@ -356,7 +356,13 @@ const mEnd=ym=>{const [y,m]=ym.split('-').map(Number);return toS(new Date(Date.U
 const diff=(a,b)=>Math.round((toD(b)-toD(a))/864e5);
 const dow=s=>toD(s).getUTCDay();
 const monday=s=>addD(s,-((dow(s)+6)%7));
-const cicloDe=s=>{const ym=s.slice(0,7);return +s.slice(8)>=15?ym:addM(ym,-1)};
+// ciclos de venda: do dia 15 ao dia 14 do mês seguinte, com exceções decididas pela gestão
+// (17/12/2026): o ciclo de nov/2026 foi de 15/11 a 21/12 e o de dez/2026 vai de 22/12/2026 a 14/01/2027
+const CICLO_EXC={'2026-12':'2026-12-22'};
+const cIni=ym=>CICLO_EXC[ym]||ym+'-15';
+const cFim=ym=>addD(cIni(addM(ym,1)),-1);
+const cicloDe=s=>{let ym=s.slice(0,7);if(s<cIni(ym))ym=addM(ym,-1);return ym};
+const cicloLabel=ym=>{const a=cIni(ym),b=cFim(ym);return a.slice(8)+'/'+MES[+a.slice(5,7)-1]+' a '+b.slice(8)+'/'+MES[+b.slice(5,7)-1]+' de '+b.slice(0,4)};
 
 // ---------- dados ----------
 const DM=V.dims;
@@ -385,11 +391,13 @@ const npd=rs=>{let n=0;const s=new Set();for(const r of rs){if(r.hist)n+=r.np;el
 const HOJE=R.reduce((m,r)=>r.d>m?r.d:m,'0');
 const D0=R.reduce((m,r)=>r.d<m?r.d:m,'9');
 const VENDEDORES=[...new Set(R.map(r=>r.v))].sort((a,b)=>a.localeCompare(b,'pt'));
-const NAO_VEND=new Set(['Sem vendedor','Secretaria','Formação de Turmas e Grupos','Grupo Nobre']);
+const NAO_VEND=new Set(['Sem vendedor','Secretaria','Formação de Turmas e Grupos']);
+// Grupo Nobre é o vendedor empresa: aparece em todo o controle, mas sem meta individual padrão
+const SEM_META=new Set([...NAO_VEND,'Grupo Nobre']);
 // ex-vendedores informados pela gestão: sempre inativos, mesmo com venda ou atividade recente
 const EX_VEND=new Set(['Carlos Davoli','Matheus Gato','Matheus']);
 // sempre acompanhados, mesmo sem venda recente (Michael é coordenador e também vende)
-const SEMPRE_VEND=new Set(['Michael Douglas']);
+const SEMPRE_VEND=new Set(['Michael Douglas','Grupo Nobre']);
 const KR=K.rows.map(r=>({q:r[0],v:r[1],fu:r[2],novos:r[3],g:r[4],gv:r[5],per:r[6]}));
 const qRange=q=>{const ym=q.slice(0,7);return q.endsWith('A')?[ym+'-01',ym+'-14']:[ym+'-15',mEnd(ym)]};
 KR.forEach(r=>{[r.a,r.b]=qRange(r.q)});
@@ -402,7 +410,7 @@ let METAS=[];let db=null;let sample=null;let podeEditar=null;let INDMAN=[];
 function opcoes(tipo){
   const out=[];
   if(tipo==='mes'){let m=HOJE.slice(0,7);const last=addM(m,3);let x=last;while(x>=D0.slice(0,7)){out.push([x,MESL[+x.slice(5)-1]+' de '+x.slice(0,4)]);x=addM(x,-1)}}
-  else if(tipo==='ciclo'){let x=addM(cicloDe(HOJE),3);const first=cicloDe(D0);while(x>=first){out.push([x,'15/'+MES[+x.slice(5)-1]+' a 14/'+MES[+addM(x,1).slice(5)-1]+' de '+addM(x,1).slice(0,4)]);x=addM(x,-1)}}
+  else if(tipo==='ciclo'){let x=addM(cicloDe(HOJE),3);const first=cicloDe(D0);while(x>=first){out.push([x,cicloLabel(x)]);x=addM(x,-1)}}
   else if(tipo==='semana'){let x=addD(monday(HOJE),21);const first=monday(D0);while(x>=first){out.push([x,fDc(x)+' a '+fD(addD(x,6))]);x=addD(x,-7)}}
   else if(tipo==='ano'){for(let y=+HOJE.slice(0,4);y>=+D0.slice(0,4);y--)out.push([String(y),String(y)])}
   if(['mes','ciclo','semana','ano'].includes(tipo))out.push(['tudo','Todo o período (desde '+fD(D0)+')']);
@@ -412,7 +420,7 @@ const atual=tipo=>tipo==='mes'?HOJE.slice(0,7):tipo==='ciclo'?cicloDe(HOJE):tipo
 function faixa(tipo,sel){
   if(sel==='tudo')return [D0,HOJE];
   if(tipo==='mes')return [sel+'-01',mEnd(sel)];
-  if(tipo==='ciclo')return [sel+'-15',addD(addM(sel,1)+'-15',-1)];
+  if(tipo==='ciclo')return [cIni(sel),cFim(sel)];
   if(tipo==='semana')return [sel,addD(sel,6)];
   if(tipo==='ano')return [sel+'-01-01',sel+'-12-31'];
   return [ST.de||addD(HOJE,-29),ST.ate||HOJE];
@@ -463,15 +471,22 @@ function metaDe(vend,prod){
   if(!vend&&!prod){const vs=ms.filter(m=>m.vendedor&&!m.produto);if(vs.length)return {valor:vs.reduce((s,m)=>s+(+m.valor||0),0),pedidos:vs.reduce((s,m)=>s+(+m.pedidos||0),0),origem:'soma das metas dos vendedores'}}
   return metaPadrao(vend,prod);
 }
-// meta padrão (definida pelo Leandro em 23/10/2026): R$ 28 mil por mês para cada vendedor
-// a partir do ciclo 15/10/2026 a 14/11/2026 a meta individual passou a R$ 42 mil (antes, R$ 28 mil por mês)
-const META_MES=28000,META_NOVA=42000,META_DESDE='2026-10-15';const _mpC={};
-const metaBase=P=>(ST.tipo==='mes'?P.a>='2026-11-01':P.a>=META_DESDE)?META_NOVA:META_MES;
+// metas padrão (decisão da gestão em 17/12/2026):
+// - até o ciclo de 15/11 a 21/12/2026: R$ 35 mil por vendedor (desde jan/2026); antes de 2026, R$ 28 mil
+// - de 22/12/2026 até o ciclo de 15/12/2027 a 14/01/2028: R$ 18 mil por vendedor por ciclo
+// - meta mensal global de jan a dez/2027: R$ 180 mil (equipe)
+// - corrida semanal (segunda a domingo) a partir de 22/12/2026: R$ 8 mil por vendedor, bônus de R$ 100 para quem bater
+const META_MES=28000,META_NOVA=35000,META_2027=18000,META_SEMANA=8000,BONUS_SEMANA=100,META_EQUIPE_MES={};
+for(let m=1;m<=12;m++)META_EQUIPE_MES['2027-'+String(m).padStart(2,'0')]=180000;
+const _mpC={};
+const metaVendPeriodo=(tipo,ini)=>tipo==='semana'?(ini>='2026-12-21'?META_SEMANA:META_NOVA*7/30.4):ini>='2026-12-22'||ini>='2027-01-01'?META_2027:ini>='2026-01-01'||(tipo==='ciclo'&&ini>='2025-12-15')?META_NOVA:META_MES;
+const metaBase=P=>metaVendPeriodo(ST.tipo,P.a);
 function metaPadrao(vend,prod){
-  if(prod)return null;const f=ST.tipo==='semana'?7/30.4:1;const MB=metaBase(periodo());
-  if(vend){if(NAO_VEND.has(vend))return null;return {valor:MB*f,pedidos:0,origem:'padrão'}}
+  if(prod)return null;const f=1;const MB=metaBase(periodo());
+  if(!vend&&ST.tipo==='mes'&&META_EQUIPE_MES[ST.sel])return {valor:META_EQUIPE_MES[ST.sel],pedidos:0,origem:'meta mensal global'};
+  if(vend){if(SEM_META.has(vend))return null;return {valor:MB*f,pedidos:0,origem:'padrão'}}
   const P=periodo();const key=P.a+P.b;
-  if(_mpC[key]==null){const vs=new Set();for(const r of R)if(r.d>=P.a&&r.d<=P.b&&r.s==='Fechado'&&!r.dev)vs.add(r.v);if(P.andamento)(window.ATIVOS||new Set()).forEach(v=>vs.add(v));NAO_VEND.forEach(v=>vs.delete(v));_mpC[key]=vs.size}
+  if(_mpC[key]==null){const vs=new Set();for(const r of R)if(r.d>=P.a&&r.d<=P.b&&r.s==='Fechado'&&!r.dev)vs.add(r.v);if(P.andamento)(window.ATIVOS||new Set()).forEach(v=>vs.add(v));SEM_META.forEach(v=>vs.delete(v));_mpC[key]=vs.size}
   return _mpC[key]?{valor:_mpC[key]*MB*f,pedidos:0,origem:`padrão: ${_mpC[key]} vendedores x R$ ${MB/1000} mil`}:null;
 }
 function ritmo(real,meta,P){
@@ -846,7 +861,7 @@ function vEquipe(P,box){
   k.appendChild(kpi('Batendo a meta',comMeta.length?`${comMeta.filter(x=>x.rt.pp>=1).length} de ${comMeta.length}`:'–',comMeta.length?'pela projeção do período':'cadastre metas na aba Metas'));
   const top3=vend.slice(0,3).reduce((s,x)=>s+x.s.val,0);k.appendChild(kpi('Peso dos 3 primeiros',pct(tot?top3/tot:0),'do faturamento do time'));
   box.appendChild(k);
-  const c=el('div',{class:'chart'});box.appendChild(card('Realizado e meta por vendedor','Barra azul: faturamento. Traço dourado: meta do período (cadastrada ou o padrão: R$ 28 mil por mês até o ciclo de 15/10/2026 e R$ 42 mil a partir dele).',c));
+  const c=el('div',{class:'chart'});box.appendChild(card('Realizado e meta por vendedor','Barra azul: faturamento. Traço dourado: meta do período (cadastrada ou o padrão: R$ 35 mil por vendedor em 2026 até o ciclo de 15/11 a 21/12, e R$ 18 mil por ciclo a partir de 22/12/2026).',c));
   requestAnimationFrame(()=>barrasH(c,linhas.map(x=>x.v),linhas.map(x=>x.s.val),brl,linhas.map(x=>x.m?x.m.valor:0)));
   const mx=Math.max(...linhas.map(x=>x.s.val),1);
   box.appendChild(card('Ranking da equipe','Clique no título da coluna para ordenar. Leads e ganhos vêm do Kommo (responsável atual do lead, funis de venda).',tabela([
@@ -1329,16 +1344,15 @@ RESUMO: ${JSON.stringify(resumo)}`;
 }
 
 // ---------- plano do vendedor (ações do dia e da semana) ----------
-function metaMesVend(v,ym){const m=METAS.find(x=>x.tipo==='mes'&&x.periodo===ym&&x.vendedor===v&&!x.produto);return m?{valor:+m.valor||0,origem:'cadastrada'}:{valor:ym>='2026-11'?META_NOVA:META_MES,origem:'padrão'}}
+function metaMesVend(v,ym){const m=METAS.find(x=>x.tipo==='mes'&&x.periodo===ym&&x.vendedor===v&&!x.produto);return m?{valor:+m.valor||0,origem:'cadastrada'}:{valor:metaVendPeriodo('mes',ym+'-01'),origem:'padrão'}}
 function planoDados(v){
-  // a partir de 15/10/2026 o plano segue o ciclo (15 a 14) com meta de R$ 42 mil; antes, o mês com R$ 28 mil
   // segue o período escolhido no filtro (mês, ciclo, semana, ano ou datas)
   const [ini,fim]=faixa(ST.tipo,ST.sel);const ym=(ST.tipo==='mes'&&ST.sel!=='tudo')?ST.sel:HOJE.slice(0,7);const cy=ST.tipo==='ciclo'&&ST.sel!=='tudo'?ST.sel:cicloDe(HOJE);
-  const metaCiclo=c=>{const m=METAS.find(x=>x.tipo==='ciclo'&&x.periodo===c&&x.vendedor===v&&!x.produto);return m?{valor:+m.valor||0,origem:'cadastrada'}:{valor:c>='2026-10'?META_NOVA:META_MES,origem:'padrão'}};
+  const metaCiclo=c=>{const m=METAS.find(x=>x.tipo==='ciclo'&&x.periodo===c&&x.vendedor===v&&!x.produto);return m?{valor:+m.valor||0,origem:'cadastrada'}:{valor:metaVendPeriodo('ciclo',cIni(c)),origem:'padrão'}};
   const lab=ST.sel==='tudo'?'período':ST.tipo==='ciclo'?'ciclo':ST.tipo==='mes'?'mês':ST.tipo==='semana'?'semana':ST.tipo==='ano'?'ano':'período';
   const rows=R.filter(r=>r.v===v&&!r.hist&&r.n!=='Pós graduação');const fech=rows.filter(r=>r.s==='Fechado');
   const corte=fim<HOJE?fim:HOJE;const mes=soma(fech.filter(r=>r.d>=ini&&r.d<=corte));
-  const meta=ST.tipo==='ciclo'&&ST.sel!=='tudo'?metaCiclo(cy):ST.tipo==='mes'&&ST.sel!=='tudo'?metaMesVend(v,ym):(()=>{let t=0,d=ini;while(d<=fim){t+=(d>=META_DESDE?META_NOVA:META_MES)/30;d=addD(d,1)}return {valor:Math.round(t),origem:'padrão'}})();
+  const meta=ST.tipo==='ciclo'&&ST.sel!=='tudo'?metaCiclo(cy):ST.tipo==='mes'&&ST.sel!=='tudo'?metaMesVend(v,ym):(()=>{let t=0,d=ini;while(d<=fim){t+=metaVendPeriodo('ciclo',d)/30;d=addD(d,1)}return {valor:Math.round(t),origem:'padrão'}})();
   const emAndamento=ini<=HOJE&&fim>=HOJE;const restam=emAndamento?Math.max(1,diff(HOJE,fim)):0;const falta=Math.max(0,meta.valor-mes.val);
   const d90=soma(fech.filter(r=>r.d>addD(HOJE,-90)));const tick=d90.tick||soma(fech.filter(r=>r.n!=='Pós graduação'&&r.d>addD(HOJE,-90))).tick||400;
   const h48=soma(fech.filter(r=>r.d>=addD(HOJE,-1)));const d30=soma(fech.filter(r=>r.d>addD(HOJE,-30)));
@@ -1391,10 +1405,10 @@ function vPlano(P,box){
   if(!ST.vend||NAO_VEND.has(ST.vend)){
     const comPer=(v,tipo,sel)=>{const sv={tipo:ST.tipo,sel:ST.sel};ST.tipo=tipo;ST.sel=sel;const r=planoDados(v);ST.tipo=sv.tipo;ST.sel=sv.sel;return r};
     const mAt=HOJE.slice(0,7),cAt=cicloDe(HOJE);
-    const ciA=cAt+'-15',ciB=addD(addM(cAt,1)+'-15',-1);const ls=ativos.map(v=>{const c=comPer(v,'ciclo',cAt);c.M=comPer(v,'mes',mAt);c.LM=leadsV(v,mAt+'-01',mEnd(mAt));c.LC=leadsV(v,ciA,ciB);return c});
+    const ciA=cIni(cAt),ciB=cFim(cAt);const ls=ativos.map(v=>{const c=comPer(v,'ciclo',cAt);c.M=comPer(v,'mes',mAt);c.LM=leadsV(v,mAt+'-01',mEnd(mAt));c.LC=leadsV(v,ciA,ciB);return c});
     const pill=(y)=>el('span',{class:'pill '+(y.mes.val>=y.esperado?'p-ok':y.mes.val>=y.esperado*.7?'p-warn':'p-bad'),text:pct(y.mes.val/y.meta.valor)});
-    const cyTxt=fD(cAt+'-15')+' a '+fD(addD(addM(cAt,1)+'-15',-1));
-    box.appendChild(card('Plano do time hoje',`Mês = ${MESL[+mAt.slice(5)-1]} (meta de ${brl(ls[0]?ls[0].M.meta.valor:0)} por vendedor). Ciclo = ${cyTxt} (meta de ${brl(META_NOVA)} por vendedor). Ordem: quem mais vendeu no mês (clique no título da coluna para trocar). "Falta por dia" e "Vendas por dia" são o que cada um precisa vender por dia, a partir de hoje, para bater a meta do ciclo. Clique no nome para abrir o plano de cada vendedor.`,tabela([
+    const cyTxt=fD(cIni(cAt))+' a '+fD(cFim(cAt));
+    box.appendChild(card('Plano do time hoje',`Mês = ${MESL[+mAt.slice(5)-1]} (meta de ${brl(ls[0]?ls[0].M.meta.valor:0)} por vendedor). Ciclo = ${cyTxt} (meta de ${brl(metaVendPeriodo('ciclo',cIni(cAt)))} por vendedor). Ordem: quem mais vendeu no mês (clique no título da coluna para trocar). "Falta por dia" e "Vendas por dia" são o que cada um precisa vender por dia, a partir de hoje, para bater a meta do ciclo. Clique no nome para abrir o plano de cada vendedor.`,tabela([
       {t:'Vendedor',k:x=>x.v,f:x=>{const b=el('button',{type:'button',class:'lnk',text:x.v});b.addEventListener('click',()=>{ST.vend=x.v;$('#fVend').value=x.v;render()});return b}},
       {t:'Total do mês',n:1,k:x=>x.M.mes.val,f:x=>brl(x.M.mes.val)},
       {t:'Leads mês',n:1,k:x=>x.LM[0],f:x=>nf.format(x.LM[0])},{t:'Fechou dos leads (mês)',n:1,k:x=>x.LM[0]?x.LM[1]/x.LM[0]:-1,f:x=>`${nf.format(x.LM[1])} (${x.LM[0]?pct(x.LM[1]/x.LM[0]):'–'})`},
@@ -1417,7 +1431,7 @@ function vPlano(P,box){
   k.appendChild(kpi('Vendido no '+x.lab,brl(x.mes.val),`${pct(x.mes.val/x.meta.valor)} da meta de ${brl(x.meta.valor)}${x.meta.origem==='padrão'?' (padrão)':''}`,{bar:x.mes.val/x.meta.valor}));
   k.appendChild(kpi('Últimas 48 horas',brl(x.h48.val),`${nf.format(x.h48.ped)} ${x.h48.ped===1?'venda':'vendas'}; média de ${brl(x.d30.val/30*2)} a cada 2 dias`));
   k.appendChild(kpi('Ritmo',x.mes.val>=x.esperado?'No ritmo':'Abaixo do ritmo',`esperado até hoje: ${brl(x.esperado)}`));
-  {const mA=HOJE.slice(0,7),cA=cicloDe(HOJE);const lm=leadsV(x.v,mA+'-01',mEnd(mA)),lc=leadsV(x.v,cA+'-15',addD(addM(cA,1)+'-15',-1));
+  {const mA=HOJE.slice(0,7),cA=cicloDe(HOJE);const lm=leadsV(x.v,mA+'-01',mEnd(mA)),lc=leadsV(x.v,cIni(cA),cFim(cA));
    k.appendChild(kpi('Leads recebidos no mês',nf.format(lm[0]),`fechou ${nf.format(lm[1])} desses leads (${lm[0]?pct(lm[1]/lm[0]):'–'})`));
    k.appendChild(kpi('Leads recebidos no ciclo',nf.format(lc[0]),`fechou ${nf.format(lc[1])} desses leads (${lc[0]?pct(lc[1]/lc[0]):'–'})`));}
   {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 3+ dias · ${nf.format(r[3])} há 6+ · ${nf.format(r[4])} há 15+ · ${nf.format(r[5])} há 25+`:'aparece depois da coleta da noite'));

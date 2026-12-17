@@ -143,10 +143,14 @@ async function main() {
   const fromUnix = Math.floor((Date.now() - KDIAS * 86400 * 1000) / 1000);
 
   // inicio do CICLO atual (15 a 14): ganhos contam por data de FECHAMENTO dentro do ciclo, como no BI.
-  const hojeBrt = new Date(Date.now() - 3 * 3600 * 1000);
-  const diaHoje = hojeBrt.getUTCDate();
-  const mRef = diaHoje >= 15 ? hojeBrt.getUTCMonth() : hojeBrt.getUTCMonth() - 1;
-  const cicloIni = new Date(Date.UTC(hojeBrt.getUTCFullYear(), mRef, 15, 3, 0, 0)); // 15 as 00:00 BRT
+  // ciclo 15 a 14, com excecoes da gestao (17/12/2026): ciclo de nov/2026 = 15/11 a 21/12; ciclo de dez/2026 = 22/12 a 14/01/2027
+  const CICLO_EXC = { '2026-12': '2026-12-22' };
+  const hojeS = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const cIni = ym => CICLO_EXC[ym] || ym + '-15';
+  const ymAnt = ym => { let [y, m] = ym.split('-').map(Number); m--; if (m < 1) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+  let cym = hojeS.slice(0, 7); if (hojeS < cIni(cym)) cym = ymAnt(cym);
+  const ci = cIni(cym);
+  const cicloIni = new Date(Date.UTC(+ci.slice(0, 4), +ci.slice(5, 7) - 1, +ci.slice(8, 10), 3, 0, 0)); // 00:00 BRT
   const cicloIniUnix = Math.floor(cicloIni.getTime() / 1000);
   console.log('Ciclo atual (ganhos por fechamento) a partir de: ' + cicloIni.toISOString());
 
