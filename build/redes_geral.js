@@ -10,6 +10,8 @@ const fs = require('fs');
 const path = require('path');
 const MODE = (process.env.RG_MODE || 'dump').toLowerCase();
 const TOKEN = process.env.META_TOKEN || '';
+const YT_KEY = process.env.YOUTUBE_KEY || '';
+const YT_HANDLE = process.env.YT_HANDLE || 'gruponobreeducacao';
 const G = 'https://graph.facebook.com/v21.0';
 const DIAS = +(process.env.RG_DIAS || 28);
 const HTML = path.join(__dirname, '..', 'geral.html');
@@ -65,6 +67,29 @@ async function igTotalDia(ig, tok, m, dias) {
   return d;
 }
 
+
+// ---------- YouTube (chave publica da API YouTube Data): total do canal e videos ----------
+// A API publica nao da horas assistidas (isso exige o YouTube Analytics com login do dono do canal).
+// Visualizacoes por dia = diferenca do total do canal entre um dia e o anterior (yt_snap guarda o total de cada dia).
+const isoDur = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; const h = +m[1] || 0, mi = +m[2] || 0, se = +m[3] || 0; return (h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(se).padStart(2, '0'); };
+const durSeg = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); };
+async function youtube() {
+  if (!YT_KEY) { console.log('YouTube: sem YOUTUBE_KEY'); return null; }
+  const yj = async u => { const r = await fetch(u + '&key=' + YT_KEY); const j = await r.json(); if (j.error) throw new Error(j.error.message); return j; };
+  const c = await yj(`https://www.googleapis.com/youtube/v3/channels?part=statistics,contentDetails&forHandle=${YT_HANDLE}`);
+  const it = (c.items || [])[0]; if (!it) throw new Error('canal nao achado');
+  const st = it.statistics || {}; const up = it.contentDetails.relatedPlaylists.uploads;
+  const ids = []; let tok = '';
+  for (let i = 0; i < 6; i++) { const j = await yj(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${up}${tok ? '&pageToken=' + tok : ''}`); (j.items || []).forEach(x => ids.push(x.contentDetails.videoId)); tok = j.nextPageToken; if (!tok) break; }
+  const vids = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await yj(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.slice(i, i + 50).join(',')}`);
+    (j.items || []).forEach(v => { const sg = durSeg(v.contentDetails.duration); vids.push([String(v.snippet.title || '').slice(0, 90), sg <= 180 ? 'Short' : 'Vídeo', isoDur(v.contentDetails.duration), n(v.statistics.viewCount), 0, 0]); });
+  }
+  console.log(`YouTube: ${n(st.subscriberCount)} inscritos, ${n(st.viewCount)} visualizacoes no total, ${vids.length} videos lidos`);
+  return { inscritos: n(st.subscriberCount), views: n(st.viewCount), vids: vids.sort((a, b) => b[3] - a[3]).slice(0, 50) };
+}
+
 async function main() {
   console.log('== redes_geral == MODE=' + MODE + ' DIAS=' + DIAS);
   if (!TOKEN) { console.error('sem META_TOKEN'); process.exit(1); }
@@ -109,6 +134,7 @@ async function main() {
   console.log('fb (ultimos 5):'); fbDia.slice(-5).forEach(r => console.log('  ' + JSON.stringify(r)));
   console.log('posts (3 mais recentes):'); posts.slice(0, 3).forEach(r => console.log('  ' + JSON.stringify(r.slice(0, 4))));
 
+  let yt = null; try { yt = await youtube(); } catch (e) { console.log('YouTube falhou: ' + e.message); }
   const vazio = rows => rows.every(r => r.slice(1).every(v => !v));
   if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado.'); return; }
   const lines = fs.readFileSync(HTML, 'utf8').split('\n');
@@ -120,6 +146,19 @@ async function main() {
   if (posts.length) { const us = new Set(posts.map(p => p[4])); B.ig = [...(B.ig || []).filter(p => !us.has(p[4])), ...posts].sort((a, b) => a[0] < b[0] ? -1 : 1); }
   const seg = (arr, v) => { if (!v) return arr; const a = (arr || []).filter(x => x[0] !== hoje); a.push([hoje, v]); return a; };
   B.ig_seg = seg(B.ig_seg, n(igA.followers_count)); B.fb_seg = seg(B.fb_seg, n(pg.followers_count || pg.fan_count));
+  if (yt) {
+    const hojeY = hoje; B.yt_snap = (B.yt_snap || []).filter(x => x[0] !== hojeY); B.yt_snap.push([hojeY, yt.views, yt.inscritos]); B.yt_snap.sort((a, b) => a[0] < b[0] ? -1 : 1);
+    const novos = [];
+    for (let i = 1; i < B.yt_snap.length; i++) { const [d0, v0, s0] = B.yt_snap[i - 1], [d1, v1, s1] = B.yt_snap[i];
+      // so dias seguidos; o ponto de hoje ainda esta parcial, entao grava o dia anterior completo
+      const ontem = new Date(new Date(d1 + 'T12:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
+      if (d0 === ontem && d1 < hojeY) novos.push([d1, Math.max(0, v1 - v0), 0, s1 - s0]); }
+    if (novos.length) { const ds = new Set(novos.map(r => r[0])); B.yt_dia = [...(B.yt_dia || []).filter(r => !ds.has(r[0])), ...novos].sort((a, b) => a[0] < b[0] ? -1 : 1);
+      const ms = {}; B.yt_dia.filter(r => r[0] >= '2026-12-01').forEach(r => { const m = r[0].slice(0, 7); ms[m] = ms[m] || [m, 0, 0, 0]; ms[m][1] += r[1]; ms[m][3] += r[3]; });
+      Object.values(ms).forEach(r => { B.yt_mes = (B.yt_mes || []).filter(x => x[0] !== r[0]).concat([r]); }); }
+    if (yt.vids.length) B.yt_videos = yt.vids;
+    B.yt_info = { inscritos: yt.inscritos, visualizacoes_total: yt.views, nota: 'Por dia: diferença do total de visualizações do canal (API pública). Horas assistidas exigem o YouTube Analytics com login do dono do canal.' };
+  }
   B.fontes_robo = Object.assign({}, B.fontes_robo, { redes: new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16) });
   lines[idx] = 'window.BI=' + JSON.stringify(B) + ';';
   fs.writeFileSync(HTML, lines.join('\n'));

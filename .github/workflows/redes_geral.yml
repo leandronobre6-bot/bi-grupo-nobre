@@ -1,4 +1,4 @@
-name: Robo redes do BI Geral (Instagram e Facebook por dia)
+name: Robo redes do BI Geral (Instagram, Facebook e YouTube)
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,7 @@ jobs:
       - name: Instagram e Facebook por dia (API Meta)
         env:
           META_TOKEN: ${{ secrets.META_TOKEN }}
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
           RG_MODE: ${{ github.event.inputs.mode || 'apply' }}
         run: node build/redes_geral.js
       - name: Trava anti-PII e publicar (so no modo apply)
