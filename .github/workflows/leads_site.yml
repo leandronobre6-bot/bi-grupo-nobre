@@ -1,0 +1,43 @@
+name: Robo leads do site (Kommo)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dump = so conferir | apply = atualizar"
+        required: false
+        default: "dump"
+  schedule:
+    - cron: "45 1-23/2 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: robo-comercial-json
+  cancel-in-progress: false
+jobs:
+  leads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ler leads do site no Kommo
+        env:
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          LS_MODE: ${{ github.event.inputs.mode || vars.LS_MODE || 'apply' }}
+        run: node build/leads_site.js
+      - name: Trava anti-PII e publicar (so no modo apply)
+        if: ${{ (github.event.inputs.mode || vars.LS_MODE || 'apply') == 'apply' }}
+        run: |
+          set -e
+          git config user.name "robo-bi"
+          git config user.email "robo-bi@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            LS_MODE=patch node build/leads_site.js
+            node build/check_pii.js data/comercial.json
+            node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+            git add data/comercial.json data/version.json
+            git commit -q -m "Atualiza leads do site (Kommo, rodada automatica)" || { echo "nada a commitar"; exit 0; }
+            if git -c http.version=HTTP/1.1 push origin HEAD:main; then echo "push ok"; exit 0; fi
+            echo "push falhou, tenta de novo ($i)"
+          done
+          echo "push falhou apos retries"; exit 1
