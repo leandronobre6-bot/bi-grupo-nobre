@@ -45,6 +45,7 @@ jobs:
           meta_ads.yml|110|{"mode":"apply"}
           campanha.yml|110|{"mode":"apply"}
           comercial_ativ.yml|110|{"mode":"apply"}
+          redes_geral.yml|110|{"mode":"apply"}
           geral.yml|110|{"mode":"apply"}
           whatsapp_custo.yml|110|{"mode":"apply"}
           novos.yml|1380|{"mode":"apply"}
