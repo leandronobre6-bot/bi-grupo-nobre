@@ -1,0 +1,65 @@
+name: Maestro (garante que os robos rodem de 2 em 2 horas)
+# O GitHub pula muitas execucoes agendadas (cron) em repositorio com muitos robos.
+# O maestro confere quando cada robo rodou pela ultima vez e dispara de novo quem
+# ficou mais de ~2h sem rodar. Ele e acionado: pelo push horario da tarefa da
+# Principia (data/principia_cripto.json), pelo proprio cron e manualmente.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["data/principia_cripto.json", "data/comercial.json"]
+  schedule:
+    - cron: "7 * * * *"
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: maestro
+  cancel-in-progress: false
+jobs:
+  maestro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar robos atrasados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          DRY: ${{ vars.DRY_RUN || 'true' }}
+        run: |
+          set -u
+          agora=$(date -u +%s)
+          # workflow | minutos maximos sem rodar | inputs (json)
+          lista='
+          vendas.yml|110|{"mode":"apply"}
+          wa_volume.yml|110|{"mode":"apply"}
+          redes.yml|110|{"mode":"apply"}
+          comercial_kommo.yml|110|{"mode":"apply"}
+          robo.yml|110|{"dry_run":"DRY"}
+          kommo_bi.yml|110|{"mode":"apply"}
+          setti_kommo.yml|110|{"mode":"apply"}
+          comercial_ops.yml|110|{"mode":"apply"}
+          agora.yml|110|{"mode":"apply"}
+          pperdas.yml|110|{"mode":"apply"}
+          kfunil.yml|110|{"mode":"apply"}
+          leads_site.yml|110|{"mode":"apply"}
+          meta_ads.yml|110|{"mode":"apply"}
+          campanha.yml|110|{"mode":"apply"}
+          comercial_ativ.yml|110|{"mode":"apply"}
+          geral.yml|110|{"mode":"apply"}
+          whatsapp_custo.yml|110|{"mode":"apply"}
+          novos.yml|1380|{"mode":"apply"}
+          '
+          echo "$lista" | while IFS='|' read -r wf max inp; do
+            wf=$(echo "$wf" | xargs); [ -z "$wf" ] && continue
+            inp=${inp//DRY/$DRY}
+            info=$(gh api "repos/$R/actions/workflows/$wf/runs?per_page=1" --jq '.workflow_runs[0] | [.status, .created_at] | @tsv' 2>/dev/null || echo "")
+            st=$(echo "$info" | cut -f1); cr=$(echo "$info" | cut -f2)
+            if [ "$st" = "queued" ] || [ "$st" = "in_progress" ] || [ "$st" = "waiting" ]; then echo "$wf: rodando agora"; continue; fi
+            idade=999999; [ -n "$cr" ] && idade=$(( (agora - $(date -u -d "$cr" +%s)) / 60 ))
+            if [ "$idade" -ge "$max" ]; then
+              echo "{\"ref\":\"main\",\"inputs\":$inp}" | gh api -X POST "repos/$R/actions/workflows/$wf/dispatches" --input - >/dev/null && echo "$wf: disparado (ultima execucao ha ${idade} min)" || echo "$wf: FALHA ao disparar"
+              sleep 2
+            else
+              echo "$wf: ok (ha ${idade} min)"
+            fi
+          done
