@@ -182,33 +182,6 @@ async function main() {
     }
     if (ns.length < 250) break;
   }
-  // INDIC (2): leads criados no periodo cuja ORIGEM (campo Origem/Fonte/Canal) ou etiqueta diz "Indicação".
-  // E o que o vendedor marca no Kommo quando o lead veio indicado; conta por vendedor responsavel.
-  let indLeads = 0;
-  try {
-    const cj = await kget('/api/v4/leads/custom_fields?limit=250');
-    const cfs = ((cj._embedded && cj._embedded.custom_fields) || []).filter(c => /origem|fonte|canal|source|indica/i.test(c.name || ''));
-    const ids = new Set(cfs.map(c => c.id));
-    for (let p = 1; p <= 400; p++) {
-      let j;
-      try { j = await kget(`/api/v4/leads?filter[created_at][from]=${from}&with=tags&page=${p}&limit=250`); }
-      catch (e) { console.log('  leads (indicacao) parou na pag ' + p + ' (' + (e && e.message) + ')'); break; }
-      const ls = (j._embedded && j._embedded.leads) || [];
-      for (const l of ls) {
-        let ind = ((l._embedded && l._embedded.tags) || []).some(t => /indica/i.test(t.name || ''));
-        if (!ind) for (const f of (l.custom_fields_values || [])) {
-          if (!ids.has(f.field_id)) continue;
-          if ((f.values || []).some(v => /indica/i.test(String(v && (v.value != null ? v.value : v))))) { ind = true; break; }
-        }
-        if (!ind) continue;
-        const vend = normVend(users[l.responsible_user_id] || '');
-        if (!vend || NAO_VEND.has(vend)) continue;
-        (indPorVend[vend] = indPorVend[vend] || new Set()).add(l.id); indLeads++;
-      }
-      if (ls.length < 250) break;
-    }
-  } catch (e) { console.log('  indicacao por origem falhou: ' + (e && e.message)); }
-  console.log('INDIC por origem/etiqueta "Indicação": ' + indLeads + ' leads');
   const indRows = Object.keys(indPorVend).map(v => [v, 0, indPorVend[v].size]).sort((a, b) => b[2] - a[2]);
   const indTotal = indRows.reduce((s, r) => s + r[2], 0);
 

@@ -1433,7 +1433,6 @@ function vPlano(P,box){
       {t:'Leads mês',n:1,k:x=>x.LM[0],f:x=>nf.format(x.LM[0])},{t:'Fechou dos leads (mês)',n:1,k:x=>x.LM[0]?x.LM[1]/x.LM[0]:-1,f:x=>`${nf.format(x.LM[1])} (${x.LM[0]?pct(x.LM[1]/x.LM[0]):'–'})`},
       {t:'Leads ciclo',n:1,k:x=>x.LC[0],f:x=>nf.format(x.LC[0])},{t:'Fechou dos leads (ciclo)',n:1,k:x=>x.LC[0]?x.LC[1]/x.LC[0]:-1,f:x=>`${nf.format(x.LC[1])} (${x.LC[0]?pct(x.LC[1]/x.LC[0]):'–'})`},{t:'% meta do mês',n:1,k:x=>x.M.mes.val/x.M.meta.valor,f:x=>pill(x.M)},
       {t:'Ativos no Comercial',n:1,k:x=>(retV(x.v)||[0,0])[1],f:x=>{const r=retV(x.v);return r?nf.format(r[1]):'–'}},{t:'Sem retorno 3+ / 6+ / 15+ / 25+ dias',n:1,k:x=>(retV(x.v)||[0,0,0])[2],f:x=>{const r=retV(x.v);return r?`${nf.format(r[2])} / ${nf.format(r[3])} / ${nf.format(r[4])} / ${nf.format(r[5])}`:'–'}},
-      {t:'Indicações recebidas',n:1,k:x=>(indV(x.v)||[0,0,0])[2],f:x=>{const r=indV(x.v);return r?nf.format(r[2]):'–'}},
       {t:'Total do ciclo',n:1,k:x=>x.mes.val,f:x=>brl(x.mes.val)},{t:'% meta do ciclo',n:1,k:x=>x.mes.val/x.meta.valor,f:x=>pill(x)},
       {t:'Falta por dia (ciclo)',n:1,k:x=>x.porDia,f:x=>x.falta?brl(x.porDia):'ciclo batido'},{t:'Vendas por dia (ciclo)',n:1,k:x=>x.pedDia,f:x=>x.falta?nf.format(Math.max(1,Math.ceil(x.pedDia))):'–'},
       {t:'Vendas 48 h',n:1,k:x=>x.h48.val,f:x=>`${brl(x.h48.val)} (${nf.format(x.h48.ped)})`},
@@ -1442,7 +1441,6 @@ function vPlano(P,box){
       {t:'Leads p/ fechar',n:1,k:x=>x.link[0],f:x=>nf.format(x.link[0])},{t:'Follow up',n:1,k:x=>x.qual[0],f:x=>nf.format(x.qual[0])},
       {t:'Resp. 15 min',n:1,k:x=>x.at&&x.at.conv?x.at.r15/x.at.conv:-1,f:x=>x.at&&x.at.conv?pct(x.at.r15/x.at.conv):'–'}],ls,{sort:1})));
     box.appendChild(cardRoiTime(P));
-    box.appendChild(cardIndicacoes());
     return}
   const x=planoDados(ST.vend);
   const k=el('div',{class:'kpis'});
@@ -1453,8 +1451,7 @@ function vPlano(P,box){
   {const mA=HOJE.slice(0,7),cA=cicloDe(HOJE);const lm=leadsV(x.v,mA+'-01',mEnd(mA)),lc=leadsV(x.v,cIni(cA),cFim(cA));
    k.appendChild(kpi('Leads recebidos no mês',nf.format(lm[0]),`fechou ${nf.format(lm[1])} desses leads (${lm[0]?pct(lm[1]/lm[0]):'–'})`));
    k.appendChild(kpi('Leads recebidos no ciclo',nf.format(lc[0]),`fechou ${nf.format(lc[1])} desses leads (${lc[0]?pct(lc[1]/lc[0]):'–'})`));}
-  {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 3+ dias · ${nf.format(r[3])} há 6+ · ${nf.format(r[4])} há 15+ · ${nf.format(r[5])} há 25+`:'aparece depois da coleta da noite'));
-   const i=indV(x.v);k.appendChild(kpi('Indicações recebidas',i?nf.format(i[2]):'–',i?`leads que chegaram indicados desde ${fD(window.INDIC.desde)}`:'aparece depois da próxima coleta'));}
+  {const r=retV(x.v);k.appendChild(kpi('Clientes ativos no funil Comercial',r?nf.format(r[1]):'–',r?`sem retorno: ${nf.format(r[2])} há 3+ dias · ${nf.format(r[3])} há 6+ · ${nf.format(r[4])} há 15+ · ${nf.format(r[5])} há 25+`:'aparece depois da coleta da noite'));}
   box.appendChild(k);
   roiIndivView(x,box);
   vPlano2(x,box);
@@ -1673,7 +1670,7 @@ function cardRoiTime(P){
     {t:'Retorno (ROI)',n:1,k:x=>x.roi,f:roiPill}
   ],r.linhas,{sort:1});
   return card('Custo dos leads e retorno por vendedor (ROI)',
-    `Investimento do período (Meta Ads + disparos da API oficial do WhatsApp) = ${brl(r.inv)}, rateado entre os vendedores pela fatia de leads que cada um recebeu (${nf.format(r.totLeads)} leads no time). Retorno = faturamento ÷ investimento rateado: acima de 3x verde, de 1x a 3x amarelo, abaixo de 1x vermelho. A divisão por origem (campanha paga, disparo, indicação) de cada vendedor, dia a dia, fica na aba Anúncios ao vivo. Clique no nome para abrir o plano do vendedor.`,
+    `Investimento do período (Meta Ads + disparos da API oficial do WhatsApp) = ${brl(r.inv)}, rateado entre os vendedores pela fatia de leads que cada um recebeu (${nf.format(r.totLeads)} leads no time). Retorno = faturamento ÷ investimento rateado: acima de 3x verde, de 1x a 3x amarelo, abaixo de 1x vermelho. A divisão por origem (campanha paga e disparo) de cada vendedor, dia a dia, fica na aba Anúncios ao vivo. Clique no nome para abrir o plano do vendedor.`,
     t);
 }
 function indManMes(v,ym){ym=ym||HOJE.slice(0,7);let p=0,c=0;INDMAN.forEach(d=>{if(d&&d.vendedor===v&&(d.data||'').slice(0,7)===ym){p+=+d.pedidas||0;c+=+d.conseguidas||0}});return {pedidas:p,conseguidas:c};}
@@ -1720,8 +1717,7 @@ function roiIndivView(x,box){
     k.appendChild(kpi('Seu retorno (ROI)',me.inv?me.roi.toFixed(1).replace('.',',')+'x':'–',`faturou ${brl(me.fat)} com ${brl(me.inv)} investidos`,{hero:1,bar:Math.min(1,me.roi/5)}));
     k.appendChild(kpi('Investimento em você (rateado)',brl(me.inv),`Meta Ads + disparos, pela sua fatia de ${nf.format(me.leads)} leads`));
     k.appendChild(kpi('Custo por lead',me.leads?brl(me.cpl):'–',`e ${me.ped?brl(me.cac):'–'} por matrícula`));
-    k.appendChild(kpi('Indicações registradas no mês',nf.format(im.pedidas)+' pedidas',`${nf.format(im.conseguidas)} conseguidas`));
-    box.appendChild(card('Quanto investimos em você e o retorno','Investimento do período (Meta Ads e disparos da API oficial do WhatsApp) rateado pela sua fatia de leads. Mostra quanto custou cada lead e cada matrícula sua e quantas vezes o faturamento cobriu o investimento. Registre suas indicações no card "Controle de indicações do mês", na visão do time.',k));
+    box.appendChild(card('Quanto investimos em você e o retorno','Investimento do período (Meta Ads e disparos da API oficial do WhatsApp) rateado pela sua fatia de leads. Mostra quanto custou cada lead e cada matrícula sua e quantas vezes o faturamento cobriu o investimento.',k));
   }
 }
 // ================= telas novas (17/12/2026) =================
