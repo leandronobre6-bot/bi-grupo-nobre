@@ -74,7 +74,7 @@ const STATUS_EXTRA = [ // pedidos que NAO sao fechados, lidos pela data de criac
   { cod: '0', nome: 'Cancelado' },
   { cod: '1', nome: 'Aberto' },
 ];
-const EXTRA_DESDE = Number(process.env.EXTRA_DESDE || 2018);
+const EXTRA_DESDE = Number(process.env.EXTRA_DESDE || 2025); // cancelados/em aberto: deste ano em diante (antes disso fica o que ja estava)
 
 // data ISO (YYYY-MM-DD) a partir do dt_fechamento do Setti (aceita d/m/Y, Y-m-d, ou com hora)
 function isoData(s) {
@@ -221,12 +221,12 @@ async function main() {
   const nomeStatus = r => String(obj.dims.status[r[ci.status]] || '');
   const trocaExtra = {};
   for (const st of STATUS_EXTRA) {
-    const antes = new Set(obj.rows.filter(r => nomeStatus(r) === st.nome && !ehForaBI(r)).map(r => String(r[ci.pedido]))).size;
+    const antes = new Set(obj.rows.filter(r => nomeStatus(r) === st.nome && !ehForaBI(r) && String(r[ci.data]) >= EXTRA_DESDE + '-01-01').map(r => String(r[ci.pedido]))).size;
     const agoraN = extraCont[st.nome] || 0;
     trocaExtra[st.nome] = !!extraOk[st.nome] && (st.nome === 'Aberto' || agoraN >= Math.floor(antes * 0.5));
     console.log(`${st.nome}: antes ${antes} pedidos no BI, agora ${agoraN} na API -> ${trocaExtra[st.nome] ? 'TROCA' : 'MANTEM os antigos'}`);
   }
-  const ehExtraTrocado = r => trocaExtra[nomeStatus(r)] === true;
+  const ehExtraTrocado = r => trocaExtra[nomeStatus(r)] === true && String(r[ci.data]) >= EXTRA_DESDE + '-01-01';
   const antigasForaJanela = obj.rows.filter(r => !ehForaBI(r) && !ehExtraTrocado(r) && !(mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado'));
   const extrasValidos = extras.filter(r => trocaExtra[nomeStatus(r)] === true);
   const antigasDentro = obj.rows.filter(r => mesesSet.has(String(r[ci.data]).slice(0, 7)) && nomeStatus(r) === 'Fechado');
