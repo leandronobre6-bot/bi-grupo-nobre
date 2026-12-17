@@ -1880,10 +1880,10 @@ function vVendedor(P,box){
     pedeSenhaCofre(box,'Página do vendedor','Cada vendedor vê só os próprios números. Digite a sua senha. A diretoria entra com a senha master e vê todos.');return;
   }
   barraCofre(box);
-  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);return}
+  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));{const cd=cardDesenvolvimento(ST.vend||'');if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);return}
   const sv=ST.vend;ST.vend=COFRE.pessoa;
   try{const ini=box.childNodes.length;vPlano(P,box);const c0=box.childNodes[ini];if(c0&&c0.querySelector&&/Escolha o seu nome/.test((c0.querySelector('h3')||{}).textContent||''))c0.remove();
-    box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,COFRE.pessoa));const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);}
+    box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,COFRE.pessoa));{const cd=cardDesenvolvimento(COFRE.pessoa);if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);}
   finally{ST.vend=sv}
 }
 // ---------- ADM (senha master): cadastro de metas, pendências, marketing e Kommo ----------
@@ -1906,6 +1906,32 @@ function cardCampanhaConsultor(P,soV){
       {t:'Vendas',n:1,k:x=>x.ven,f:x=>nf.format(x.ven)},{t:'Receita',n:1,k:x=>x.rec,f:x=>x.rec?brl(x.rec):'–'},
       {t:'1ª resposta (mediana)',n:1,k:x=>medv(x.h)??999,f:x=>{const m=medv(x.h);return m==null?'sem contato':m.toLocaleString('pt-BR',{maximumFractionDigits:1})+' h'}},
       {t:'Atendidos em até 1 h',n:1,k:x=>x.h1,f:x=>nf.format(x.h1)},{t:'Retornos por lead',n:1,k:x=>x.l?x.dc/x.l:0,f:x=>x.l?(x.dc/x.l).toLocaleString('pt-BR',{maximumFractionDigits:1}):'–'}],[...pv.values()],{sort:3,vazio:'Sem leads de campanha no período.'}));
+}
+function cardDesenvolvimento(soV){
+  const A0=window.ATIV;if(!A0)return null;const VD=A0.vendedor_dia_comercial||A0.vendedor_dia;const A={vendedor_dia:VD};
+  const dias=[...new Set(A.vendedor_dia.map(r=>r[0]))].sort();const dRef=dias.filter(d=>d<=hojeReal()).pop();if(!dRef)return null;
+  const cy=cicloDe(hojeReal()),ca=cIni(cy),cb=cFim(cy);
+  const ativos=[...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v)&&(!soV||v===soV));
+  const ret=new Map(((window.RETORNO||{}).rows||[]).map(r=>[r[0],r]));
+  const linhas=ativos.map(v=>{
+    const hoje=A.vendedor_dia.filter(r=>r[1]===v&&r[0]===dRef);const sumI=(rs,i)=>rs.reduce((s,r)=>s+(+r[i]||0),0);
+    const d30=A.vendedor_dia.filter(r=>r[1]===v&&r[0]>addD(dRef,-30)&&r[0]<=dRef);const nd=new Set(d30.map(r=>r[0])).size||1;
+    const vd=vendasPeriodo(dRef,dRef,v),vc=vendasPeriodo(ca,hojeReal(),v);const mc=SEM_META.has(v)?0:metaVendPeriodo('ciclo',ca);
+    const ln=KR.filter(r=>r.v===v&&r.fu==='Comercial'&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
+    return {v,env:sumI(hoje,2),envM:sumI(d30,2)/nd,conv:sumI(hoje,3),convM:sumI(d30,3)/nd,r15:sumI(hoje,4),nr:sumI(hoje,7),min:sumI(hoje,6),vd:vd.val,vp:vd.ped,vc:vc.val,mc,ln,ab:+rt[1]||0,p3:+rt[2]||0,p10:rt.length>6?+rt[6]:null,p20:rt.length>7?+rt[7]:null};
+  });
+  return (card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Só o funil Comercial do Kommo: mensagens, conversas e respostas do dia, leads novos, abertos e sem retorno (03, 10 e 20 dias ou mais sem mensagem da equipe). Vendas pelo Setti (onde o dinheiro entra). Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
+    {t:'Consultor',k:x=>x.v},
+    {t:'Enviados',n:1,k:x=>x.env,f:x=>el('span',{html:`<b>${nf.format(x.env)}</b><br><small>média ${nf.format(Math.round(x.envM))}/dia</small>`})},
+    {t:'Conversas',n:1,k:x=>x.conv,f:x=>el('span',{html:`<b>${nf.format(x.conv)}</b><br><small>média ${nf.format(Math.round(x.convM))}/dia</small>`})},
+    {t:'Até 15min',n:1,k:x=>x.nr?x.r15/x.nr:-1,f:x=>x.nr?el('span',{html:`<b>${pct(x.r15/x.nr)}</b><br><small>${x.nr} esperas · média ${Math.round(x.min/x.nr)} min</small>`}):'–'},
+    {t:'Venda Diária',n:1,k:x=>x.vd,f:x=>el('span',{html:`<b>${brl(x.vd)}</b><br><small>${x.vp} pedido(s)</small>`})},
+    {t:'Ciclo',n:1,k:x=>x.vc,f:x=>el('span',{html:`<b>${brl(x.vc)}</b><br><small>${x.mc?pct(x.vc/x.mc)+' da meta':'sem meta individual'}</small>`})},
+    {t:'Leads Novos',n:1,k:x=>x.ln,f:x=>nf.format(x.ln)},
+    {t:'Leads Abertos',n:1,k:x=>x.ab,f:x=>nf.format(x.ab)},
+    {t:'03 Dias +',n:1,k:x=>x.p3,f:x=>el('span',{class:'pill '+(x.p3>50?'p-bad':x.p3?'p-warn':'p-ok'),text:nf.format(x.p3)})},
+    {t:'10 Dias +',n:1,k:x=>x.p10,f:x=>el('span',{class:'pill '+(x.p10>50?'p-bad':x.p10?'p-warn':'p-ok'),text:x.p10==null?'–':nf.format(x.p10)})},
+    {t:'20 Dias +',n:1,k:x=>x.p20,f:x=>el('span',{class:'pill '+(x.p20>50?'p-bad':x.p20?'p-warn':'p-ok'),text:x.p20==null?'–':nf.format(x.p20)})}],linhas,{sort:5})));
 }
 // ---------- Visão Comercial: mídia paga x faturamento e desenvolvimento do time ----------
 function vComercial(P,box,modo){
@@ -1947,32 +1973,6 @@ function vComercial(P,box,modo){
     if(C.gerado)box.appendChild(el('p',{class:'note',text:`Campanhas atualizadas em ${C.gerado}. ${C.regra}`}));
   }
   box.appendChild(cardMixAno());
-  // ---------- desenvolvimento do time no dia ----------
-  const A0=window.ATIV;if(!A0)return;const VD=A0.vendedor_dia_comercial||A0.vendedor_dia;const A={vendedor_dia:VD};
-  const dias=[...new Set(A.vendedor_dia.map(r=>r[0]))].sort();const dRef=dias.filter(d=>d<=hojeReal()).pop();if(!dRef)return;
-  const cy=cicloDe(hojeReal()),ca=cIni(cy),cb=cFim(cy);
-  const ativos=[...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v));
-  const ret=new Map(((window.RETORNO||{}).rows||[]).map(r=>[r[0],r]));
-  const linhas=ativos.map(v=>{
-    const hoje=A.vendedor_dia.filter(r=>r[1]===v&&r[0]===dRef);const sumI=(rs,i)=>rs.reduce((s,r)=>s+(+r[i]||0),0);
-    const d30=A.vendedor_dia.filter(r=>r[1]===v&&r[0]>addD(dRef,-30)&&r[0]<=dRef);const nd=new Set(d30.map(r=>r[0])).size||1;
-    const vd=vendasPeriodo(dRef,dRef,v),vc=vendasPeriodo(ca,hojeReal(),v);const mc=SEM_META.has(v)?0:metaVendPeriodo('ciclo',ca);
-    const ln=KR.filter(r=>r.v===v&&r.fu==='Comercial'&&r.a<=cb&&r.b>=ca).reduce((s,r)=>s+r.novos,0);const rt=ret.get(v)||[];
-    return {v,env:sumI(hoje,2),envM:sumI(d30,2)/nd,conv:sumI(hoje,3),convM:sumI(d30,3)/nd,r15:sumI(hoje,4),nr:sumI(hoje,7),min:sumI(hoje,6),vd:vd.val,vp:vd.ped,vc:vc.val,mc,ln,ab:+rt[1]||0,p3:+rt[2]||0,p10:rt.length>6?+rt[6]:null,p20:rt.length>7?+rt[7]:null};
-  });
-  box.appendChild(card(`Desenvolvimento do time: atividade em ${fD(dRef)}`,`Só o funil Comercial do Kommo: mensagens, conversas e respostas do dia, leads novos, abertos e sem retorno (03, 10 e 20 dias ou mais sem mensagem da equipe). Vendas pelo Setti (onde o dinheiro entra). Ciclo de ${fD(ca)} a ${fD(cb)}.`,tabela([
-    {t:'Consultor',k:x=>x.v},
-    {t:'Enviados',n:1,k:x=>x.env,f:x=>el('span',{html:`<b>${nf.format(x.env)}</b><br><small>média ${nf.format(Math.round(x.envM))}/dia</small>`})},
-    {t:'Conversas',n:1,k:x=>x.conv,f:x=>el('span',{html:`<b>${nf.format(x.conv)}</b><br><small>média ${nf.format(Math.round(x.convM))}/dia</small>`})},
-    {t:'Até 15min',n:1,k:x=>x.nr?x.r15/x.nr:-1,f:x=>x.nr?el('span',{html:`<b>${pct(x.r15/x.nr)}</b><br><small>${x.nr} esperas · média ${Math.round(x.min/x.nr)} min</small>`}):'–'},
-    {t:'Venda Diária',n:1,k:x=>x.vd,f:x=>el('span',{html:`<b>${brl(x.vd)}</b><br><small>${x.vp} pedido(s)</small>`})},
-    {t:'Ciclo',n:1,k:x=>x.vc,f:x=>el('span',{html:`<b>${brl(x.vc)}</b><br><small>${x.mc?pct(x.vc/x.mc)+' da meta':'sem meta individual'}</small>`})},
-    {t:'Leads Novos',n:1,k:x=>x.ln,f:x=>nf.format(x.ln)},
-    {t:'Leads Abertos',n:1,k:x=>x.ab,f:x=>nf.format(x.ab)},
-    {t:'03 Dias +',n:1,k:x=>x.p3,f:x=>el('span',{class:'pill '+(x.p3>50?'p-bad':x.p3?'p-warn':'p-ok'),text:nf.format(x.p3)})},
-    {t:'10 Dias +',n:1,k:x=>x.p10,f:x=>el('span',{class:'pill '+(x.p10>50?'p-bad':x.p10?'p-warn':'p-ok'),text:x.p10==null?'–':nf.format(x.p10)})},
-    {t:'20 Dias +',n:1,k:x=>x.p20,f:x=>el('span',{class:'pill '+(x.p20>50?'p-bad':x.p20?'p-warn':'p-ok'),text:x.p20==null?'–':nf.format(x.p20)})}],linhas,{sort:5})));
-  box.appendChild(cardCorrida(hojeReal()));
 }
 
 const VIEWS={home:vHome,comercial:vComercial,plano:vVendedor,geral:vGeral,equipe:vEquipe,produtos:vInteligencia,leads:vLeads,pagamento:vPagamento,cancelamentos:vCancelamentos,adm:vAdm};
