@@ -128,7 +128,7 @@ async function descobrir2() {
 }
 
 // ---------------- APPLY ----------------
-const DESDE = process.env.CAMP_DESDE || '2026-10-01';
+const DESDE = process.env.CAMP_DESDE || '2026-11-01';
 const toks = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
 const titulo = x => String(x || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 function normVend(n) {
@@ -215,7 +215,7 @@ async function aplicar() {
   const alvo = new Set(ids.map(String));
   for (const tipo of ['incoming_chat_message', 'outgoing_chat_message']) {
     let lidos = 0;
-    for (let p = 1; p <= 500; p++) {
+    for (let p = 1; p <= 900; p++) {
       let j; try { j = await kget(`/api/v4/events?filter[type]=${tipo}&filter[created_at][from]=${since}&page=${p}&limit=250`); } catch (e) { console.log('  ' + tipo + ' parou na pag ' + p); break; }
       const es = (j._embedded && j._embedded.events) || [];
       lidos += es.length;
@@ -257,7 +257,10 @@ async function aplicar() {
     const l = x.l; const dia = diaBRT(l.created_at * 1000);
     const ms = (ev[l.id] || []).sort((a, b) => a.ts - b.ts);
     const hum = ms.filter(m => m.hum);
-    const resp = ms.some(m => m.dir === 'in' && !ehBotao(m.txt)) ? 1 : 0;
+    // respondeu de verdade: mandou mensagem depois do primeiro contato de uma pessoa da equipe
+    // (texto de clique em botao igual para muitos leads nao conta; a API nem sempre traz o texto)
+    const t1 = (ms.find(m => m.hum) || {}).ts;
+    const resp = ms.some(m => m.dir === 'in' && (t1 ? m.ts > t1 : true) && !(m.txt && ehBotao(m.txt))) && (t1 || ms.some(m => m.dir === 'in' && m.txt && !ehBotao(m.txt))) ? 1 : 0;
     const h1 = hum.length ? r2((hum[0].ts - l.created_at) / 3600) : -1;
     const diasContato = new Set(hum.map(m => diaBRT(m.ts * 1000))).size;
     const fones = ((l._embedded && l._embedded.contacts) || []).flatMap(c => foneDe[c.id] || []);
