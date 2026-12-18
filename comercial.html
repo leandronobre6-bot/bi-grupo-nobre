@@ -1843,7 +1843,7 @@ function cardMixProdutos(){
 const COFRE={chaves:null,pessoa:null,priv:null};
 const _u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 // Serviço de senhas (Apps Script "Senhas BI Grupo Nobre"): cadastro feito no ADM > Senhas da Equipe.
-const SENHAS_URL='';
+const SENHAS_URL='https://script.google.com/macros/s/AKfycbxaIDaOySGWq53pXubGbh-tu48z8ht2DFYAld4TdwA4SQuclkZeJD8OwTHGYNxKiecd/exec';
 async function cofreChaves(){if(COFRE.chaves)return COFRE.chaves;const r=await fetch('data/chaves.json?t='+Math.floor(Date.now()/36e5),{cache:'no-store'});COFRE.chaves=(await r.json()).pessoas;
   if(SENHAS_URL){try{const r2=await fetch(SENHAS_URL);const j=await r2.json();if(j&&j.pessoas)Object.entries(j.pessoas).forEach(([n,k])=>{if(k&&k.pub&&k.priv)COFRE.chaves[n]=k})}catch(e){}}
   return COFRE.chaves}
