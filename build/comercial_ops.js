@@ -120,6 +120,7 @@ async function main() {
       const dias = horasParado / 24;
       const price = Number(l.price) || 0;
       filaRows.push([vend, l.id, p.name, etapa, 0, horasParado, horasParado, price, classeFila(p.name, etapa)]);
+      if (/^(sem resposta|ba[uú])$/i.test(String(etapa).trim())) continue; // SEM RESPOSTA e Baú nao contam como ativos (decisao do CEO 18/12/2026)
       if (p.name !== 'Comercial') continue; // RETORNO (abertos e sem retorno) e so do funil Comercial (decisao de 17/12/2026)
       if (!ret[vend]) ret[vend] = { ativos: 0, s3: 0, s6: 0, s15: 0, s25: 0, s10: 0, s20: 0 };
       ret[vend].ativos++;
