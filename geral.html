@@ -633,6 +633,10 @@ const ABAS={
   const g=grade();
   barras(caixa(g,'Investimento por mês','Conta de anúncios "Grupo Nobre" no Meta.'),serie(s,x=>x[0],x=>x[1],null,r,true),brl);
   barras(caixa(g,'Leads por mês',''),serie(s,x=>x[0],x=>x[6],null,r,true),nf.format);
+  {const GA=(B.gads_dia||[]).filter(x=>inR(x[0],r)),GAa=(B.gads_dia||[]).filter(x=>inR(x[0],a));const gc=GA.reduce((t,x)=>t+(+x[2]||0),0);
+   const gb=el('<div class="box" style="margin-top:16px"><h3>Google Ads</h3><p class="sub">Conta Nobre Educação (597-077-5732). O script da conta grava o gasto todo dia às 4h numa planilha que o robô lê.</p></div>');C.appendChild(gb);
+   const kk=[['Investimento',brl(gc)],['Cliques',nf.format(GA.reduce((t,x)=>t+(+x[4]||0),0))],['Impressões',nf.format(GA.reduce((t,x)=>t+(+x[3]||0),0))],['Conversões',nf.format(GA.reduce((t,x)=>t+(+x[5]||0),0))]];
+   gb.appendChild(el('<p style="margin:8px 0 0">'+kk.map(k=>'<b>'+k[0]+':</b> '+k[1]).join(' · ')+(GA.length?'':' · sem gasto no período (campanhas pausadas)')+'</p>'));}
   nota(mensal(r)+' Conta oficial "Grupo Nobre" no Meta. Hoje ela tem '+(B.ads_info?B.ads_info.campanhas_rascunho:0)+' campanhas em rascunho e '+(B.ads_info?B.ads_info.alteracoes_pendentes:0)+' alterações esperando publicação. As outras contas de anúncios ligadas ao Grupo Nobre não têm gasto. As contas 7, 9 e 11 ainda não estão liberadas para leitura automática.');
 },
 'Facebook':(r,a)=>{

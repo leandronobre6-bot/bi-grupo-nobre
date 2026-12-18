@@ -23,6 +23,22 @@ function bloco(arquivo, nome) {
   if (idx < 0) throw new Error('nao achei window.' + nome + ' em ' + arquivo);
   return { lines, idx, obj: JSON.parse(lines[idx].replace(new RegExp('^window\\.' + nome + '='), '').replace(/;\s*$/, '')) };
 }
+let GADS = null;
+// Google Ads: planilha gravada pelo script da conta (so numeros de campanha)
+async function leGoogleAds() {
+  try {
+    const r = await fetch('https://docs.google.com/spreadsheets/d/1RfKxJFfxQvw_XSuiXra9KIG6jb-iCDH3vaVfOYxG2Jo/export?format=csv');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rows = [];
+    for (const l of (await r.text()).split(/\r?\n/).slice(1)) {
+      const c = []; let cur = '', q = false;
+      for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { c.push(cur); cur = ''; } else cur += ch; }
+      c.push(cur);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(c[0])) rows.push([c[0], c[1], +c[2] || 0, +c[3] || 0, +c[4] || 0, +c[5] || 0]);
+    }
+    GADS = rows; console.log('Google Ads: ' + rows.length + ' linhas, gasto total ' + rows.reduce((t, x) => t + x[2], 0).toFixed(2));
+  } catch (e) { console.log('AVISO Google Ads: planilha nao lida (' + e.message + '); mantido o anterior'); }
+}
 async function kget(pq) {
   for (let t = 1; t <= 5; t++) {
     await sleep(t === 1 ? 170 : 500 * t);
@@ -118,6 +134,7 @@ function marketing(B) {
     B.wa_pay = (B.wa_pay || []).filter(r => !ms.has(String(r[0]).slice(0, 7))).concat(meses.map(r => [r[0] + '-01', 'Todas as APIs', r[1], r[2]]));
     console.log('WhatsApp cobrado: ' + meses.map(r => r[0] + ' ' + r[1] + ' ' + r[2]).join(' | '));
   }
+  if (GADS) B.gads_dia = GADS;
   try {
     const R = bloco('comercial.html', 'REDES').obj; const hoje = agoraBRT().slice(0, 10);
     const seg = n => (R.canais || []).find(c => c.rede === n);
@@ -163,6 +180,7 @@ async function kommo(B) {
 
 async function main() {
   console.log('== GERAL (window.BI do BI Geral) == MODE=' + MODE);
+  await leGoogleAds();
   const G = bloco('geral.html', 'BI'); const B = G.obj;
   settiDoComercial(B);
   principia(B);
