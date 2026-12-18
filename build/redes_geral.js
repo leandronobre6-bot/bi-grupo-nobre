@@ -90,6 +90,24 @@ async function youtube() {
   return { inscritos: n(st.subscriberCount), views: n(st.viewCount), vids: vids.sort((a, b) => b[3] - a[3]).slice(0, 50) };
 }
 
+// ---------- Blog (nobreeducacao.com.br/posts, pagina publica da Thinkr): posts publicados por mes ----------
+// As visualizacoes ficam so no painel da Thinkr (/admin/posts), com login; aqui entra so a contagem de posts.
+async function blog() {
+  const ids = new Set(), porMes = {}; let pag = 0;
+  for (let p = 1; p <= 60; p++) {
+    const r = await fetch('https://www.nobreeducacao.com.br/posts/index/page:' + p, { headers: { 'User-Agent': 'Mozilla/5.0 (robo BI Grupo Nobre)' } });
+    if (!r.ok) { if (p === 1) throw new Error('HTTP ' + r.status); break; }
+    const h = await r.text();
+    // cada card: link /posts/ver/ID/... seguido da data dd/mm/aaaa
+    const re = /\/posts\/ver\/0*(\d+)\/[^"'\s>]*[\s\S]{0,1500}?(\d{2})\/(\d{2})\/(20\d{2})/g;
+    let m, novos = 0;
+    while ((m = re.exec(h))) { if (ids.has(m[1])) continue; ids.add(m[1]); novos++; const mes = m[4] + '-' + m[3]; porMes[mes] = (porMes[mes] || 0) + 1; }
+    pag = p; if (!novos) break;
+  }
+  console.log(`Blog: ${ids.size} posts em ${pag} paginas; por mes: ${JSON.stringify(porMes)}`);
+  return { total: ids.size, porMes };
+}
+
 async function main() {
   console.log('== redes_geral == MODE=' + MODE + ' DIAS=' + DIAS);
   if (!TOKEN) { console.error('sem META_TOKEN'); process.exit(1); }
@@ -134,6 +152,7 @@ async function main() {
   console.log('fb (ultimos 5):'); fbDia.slice(-5).forEach(r => console.log('  ' + JSON.stringify(r)));
   console.log('posts (3 mais recentes):'); posts.slice(0, 3).forEach(r => console.log('  ' + JSON.stringify(r.slice(0, 4))));
 
+  let bl = null; try { bl = await blog(); } catch (e) { console.log('Blog falhou: ' + e.message); }
   let yt = null; try { yt = await youtube(); } catch (e) { console.log('YouTube falhou: ' + e.message); }
   const vazio = rows => rows.every(r => r.slice(1).every(v => !v));
   if (MODE !== 'apply') { console.log('MODO CONFERENCIA: nada alterado.'); return; }
@@ -158,6 +177,10 @@ async function main() {
       Object.values(ms).forEach(r => { B.yt_mes = (B.yt_mes || []).filter(x => x[0] !== r[0]).concat([r]); }); }
     if (yt.vids.length) B.yt_videos = yt.vids;
     B.yt_info = { inscritos: yt.inscritos, visualizacoes_total: yt.views, nota: 'Por dia: diferença do total de visualizações do canal (API pública). Horas assistidas exigem o YouTube Analytics com login do dono do canal.' };
+  }
+  if (bl && bl.total) {
+    B.blog_mes = Object.entries(bl.porMes).sort().map(([m, q]) => [m, q]);
+    B.blog_info = { posts_total: bl.total, nota: 'Posts contados na página pública do blog (nobreeducacao.com.br/posts). As visualizações ficam no painel da Thinkr e não entram pelo robô.' };
   }
   B.fontes_robo = Object.assign({}, B.fontes_robo, { redes: new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16) });
   lines[idx] = 'window.BI=' + JSON.stringify(B) + ';';
