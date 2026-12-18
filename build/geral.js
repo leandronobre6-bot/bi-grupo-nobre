@@ -39,6 +39,17 @@ async function leGoogleAds() {
     GADS = rows; console.log('Google Ads: ' + rows.length + ' linhas, gasto total ' + rows.reduce((t, x) => t + x[2], 0).toFixed(2));
   } catch (e) { console.log('AVISO Google Ads: planilha nao lida (' + e.message + '); mantido o anterior'); }
 }
+let GA = null;
+// Google Analytics: servico "Senhas BI Grupo Nobre" (Apps Script) devolve os totais por dia e por mes do GA4
+async function leGA() {
+  try {
+    const m = fs.readFileSync(path.join(__dirname, '..', 'comercial.html'), 'utf8').match(/const SENHAS_URL='([^']*)'/);
+    if (!m || !m[1]) return;
+    const j = await (await fetch(m[1] + '?ga=1')).json();
+    if (!j.ok) throw new Error(j.erro || 'sem dados');
+    GA = j; console.log('Google Analytics: ' + j.dias.length + ' dias, ' + j.meses.length + ' meses');
+  } catch (e) { console.log('AVISO Google Analytics: ' + String(e.message).slice(0, 160) + '; mantido o anterior'); }
+}
 async function kget(pq) {
   for (let t = 1; t <= 5; t++) {
     await sleep(t === 1 ? 170 : 500 * t);
@@ -135,6 +146,10 @@ function marketing(B) {
     console.log('WhatsApp cobrado: ' + meses.map(r => r[0] + ' ' + r[1] + ' ' + r[2]).join(' | '));
   }
   if (GADS) B.gads_dia = GADS;
+  if (GA && GA.dias.length) {
+    const ds = new Set(GA.dias.map(r => r[0])); B.ga_dia = [...(B.ga_dia || []).filter(r => !ds.has(r[0])), ...GA.dias].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    const ms = new Set(GA.meses.map(r => r[0])); B.ga_mes = [...(B.ga_mes || []).filter(r => !ms.has(r[0])), ...GA.meses].sort((a, b) => a[0] < b[0] ? -1 : 1);
+  }
   try {
     const R = bloco('comercial.html', 'REDES').obj; const hoje = agoraBRT().slice(0, 10);
     const seg = n => (R.canais || []).find(c => c.rede === n);
@@ -181,6 +196,7 @@ async function kommo(B) {
 async function main() {
   console.log('== GERAL (window.BI do BI Geral) == MODE=' + MODE);
   await leGoogleAds();
+  await leGA();
   const G = bloco('geral.html', 'BI'); const B = G.obj;
   settiDoComercial(B);
   principia(B);
