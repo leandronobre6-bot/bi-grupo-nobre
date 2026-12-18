@@ -1842,7 +1842,46 @@ function cardMixProdutos(){
 // ---------- cofre: senha por vendedor e senha master (dados com nome de cliente vão cifrados) ----------
 const COFRE={chaves:null,pessoa:null,priv:null};
 const _u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function cofreChaves(){if(COFRE.chaves)return COFRE.chaves;const r=await fetch('data/chaves.json?t='+Math.floor(Date.now()/36e5),{cache:'no-store'});COFRE.chaves=(await r.json()).pessoas;return COFRE.chaves}
+// Serviço de senhas (Apps Script "Senhas BI Grupo Nobre"): cadastro feito no ADM > Senhas da Equipe.
+const SENHAS_URL='';
+async function cofreChaves(){if(COFRE.chaves)return COFRE.chaves;const r=await fetch('data/chaves.json?t='+Math.floor(Date.now()/36e5),{cache:'no-store'});COFRE.chaves=(await r.json()).pessoas;
+  if(SENHAS_URL){try{const r2=await fetch(SENHAS_URL);const j=await r2.json();if(j&&j.pessoas)Object.entries(j.pessoas).forEach(([n,k])=>{if(k&&k.pub&&k.priv)COFRE.chaves[n]=k})}catch(e){}}
+  return COFRE.chaves}
+const _b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+async function geraChaveWeb(senha){
+  const par=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveKey']);
+  const kw=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const priv=await crypto.subtle.exportKey('pkcs8',par.privateKey);
+  const wct=await crypto.subtle.encrypt({name:'AES-GCM',iv},kw,priv);
+  return {pub:await crypto.subtle.exportKey('jwk',par.publicKey),salt:_b64(salt),iv:_b64(iv),priv:_b64(wct),iter:210000};
+}
+async function senhasPost(o){const r=await fetch(SENHAS_URL,{method:'POST',body:JSON.stringify(o)});return r.json()}
+function vSenhas(P,box){
+  box.appendChild(el('h2',{class:'sec-t',text:'Senhas da Equipe'}));
+  if(!SENHAS_URL){box.appendChild(card('Senhas da Equipe','O serviço que guarda as senhas e manda o e-mail ao vendedor ainda não foi publicado. Assim que ele estiver no ar, esta tela passa a cadastrar e-mail e senha de cada vendedor.'));return}
+  const vs=[...new Set([...(window.ATIVOS||new Set())].filter(v=>!NAO_VEND.has(v)&&!EX_VEND.has(v)).concat([...SEMPRE_VEND]))].filter(v=>v!=='Grupo Nobre').sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const sel=el('select',{});vs.forEach(v=>sel.appendChild(el('option',{value:v,text:v})));
+  const em=el('input',{type:'email',placeholder:'e-mail do vendedor'}),sn=el('input',{type:'text',placeholder:'senha nova (mínimo 6 caracteres)'}),ms=el('input',{type:'password',placeholder:'sua senha master'});
+  const gera=el('button',{class:'btn',type:'button',text:'Gerar senha'}),ok=el('button',{class:'btn btn-ap',type:'button',text:'Cadastrar e enviar por e-mail'}),msg=el('p',{class:'note'});
+  gera.addEventListener('click',()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let x='';crypto.getRandomValues(new Uint8Array(6)).forEach(n=>x+=c[n%c.length]);sn.value=sel.value.split(' ')[0].slice(0,3)+x});
+  const lista=el('div');
+  const listar=async()=>{lista.textContent='';if(!ms.value)return;try{const j=await senhasPost({acao:'listar',master:ms.value});if(!j.ok){lista.appendChild(el('p',{class:'note',text:j.erro||'Não consegui listar.'}));return}
+    lista.appendChild(tabela([{t:'Vendedor',k:x=>x.pessoa},{t:'E-mail',k:x=>x.email},{t:'Última troca',k:x=>x.atualizado},{t:'',k:x=>'',f:x=>{const b=el('button',{class:'btn',type:'button',text:'Remover'});b.addEventListener('click',async()=>{if(!confirm('Remover o cadastro de '+x.pessoa+'? A senha antiga dele volta a valer.'))return;await senhasPost({acao:'remover',master:ms.value,pessoa:x.pessoa});listar()});return b}}],j.pessoas||[],{vazio:'Nenhum vendedor cadastrado por esta tela ainda.'}))}catch(e){lista.appendChild(el('p',{class:'note',text:'Serviço de senhas fora do ar.'}))}};
+  ok.addEventListener('click',async()=>{msg.textContent='';const senha=sn.value.trim(),email=em.value.trim();
+    if(senha.length<6){msg.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg.textContent='Confira o e-mail.';return}
+    if(!ms.value){msg.textContent='Digite a sua senha master para confirmar.';return}
+    ok.disabled=true;msg.textContent='Gerando a chave e enviando...';
+    try{const chave=await geraChaveWeb(senha);const j=await senhasPost({acao:'salvar',master:ms.value,pessoa:sel.value,email,senha,chave});
+      msg.textContent=j.ok?`Pronto: senha de ${sel.value} cadastrada${j.enviado?' e enviada para '+email:''}. Ela já vale na página Vendedor; os alunos da Principia passam a abrir com ela na próxima rodada (de hora em hora).`:(j.erro||'Não deu certo.');
+      if(j.ok){sn.value='';COFRE.chaves=null;listar()}}catch(e){msg.textContent='Serviço de senhas fora do ar. Tente de novo.'}ok.disabled=false});
+  ms.addEventListener('change',listar);
+  const linha=(r,c)=>el('label',{style:'display:flex;gap:10px;align-items:center;margin:6px 0'},el('span',{style:'min-width:150px;font-weight:600',text:r}),c);
+  box.appendChild(card('Cadastrar ou trocar a senha de um vendedor','O vendedor recebe a senha por e-mail. A senha não fica gravada no site nem no GitHub: só a chave cifrada com ela.',el('div',{},linha('Vendedor',sel),linha('E-mail',em),linha('Senha nova',el('span',{style:'display:flex;gap:8px'},sn,gera)),linha('Sua senha master',ms),ok,msg)));
+  box.appendChild(card('Vendedores cadastrados por esta tela','Digite a sua senha master acima para ver a lista.',lista));
+}
 async function cofreAbre(nome,k,senha){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveKey']);
   const kw=await crypto.subtle.deriveKey({name:'PBKDF2',salt:_u8(k.salt),iterations:k.iter||210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
@@ -1927,10 +1966,10 @@ let ADM_SUB='metas';
 function vAdm(P,box){
   if(!adminOk()){telaSenha(box,'Área ADM da diretoria','Cadastro de metas, pendências, marketing e anúncios e Kommo. Digite a senha master.',async s=>{const h=await sha256hex(SENHA_SALT+s.trim());if(h===MASTER_HASH){try{sessionStorage.setItem('gn_master','1')}catch(e){}render();return true}return false});return}
   const nav=el('div',{class:'subtabs'});const corpo=el('div',{});
-  [['metas','Cadastro de Metas'],['pendencias','Pendências'],['marketing','Marketing e Anúncios'],['campanhas','Mídia Paga x Faturamento'],['kommo','Kommo ao vivo'],['sair','Sair']].forEach(([v,t])=>{const b=el('button',{class:'btn'+(ADM_SUB===v?' btn-ap':''),type:'button',text:t});
+  [['metas','Cadastro de Metas'],['pendencias','Pendências'],['marketing','Marketing e Anúncios'],['campanhas','Mídia Paga x Faturamento'],['senhas','Senhas da Equipe'],['kommo','Kommo ao vivo'],['sair','Sair']].forEach(([v,t])=>{const b=el('button',{class:'btn'+(ADM_SUB===v?' btn-ap':''),type:'button',text:t});
     b.addEventListener('click',()=>{if(v==='sair'){try{sessionStorage.removeItem('gn_master')}catch(e){}render();return}if(v==='kommo'){const tk=document.getElementById('t-kommo');if(tk)tk.click();return}ADM_SUB=v;render()});nav.appendChild(b)});
   box.appendChild(nav);box.appendChild(corpo);
-  ({metas:vMetas,pendencias:vPendencias,marketing:vMarketing,campanhas:(P2,bx)=>vComercial(P2,bx,'adm')})[ADM_SUB](P,corpo);
+  ({metas:vMetas,pendencias:vPendencias,marketing:vMarketing,campanhas:(P2,bx)=>vComercial(P2,bx,'adm'),senhas:vSenhas})[ADM_SUB](P,corpo);
 }
 function cardCampanhaConsultor(P,soV){
   const C=window.CAMPANHA;if(!C)return card('Leads de campanha por consultor','Os dados de campanha aparecem na próxima atualização do robô.');

@@ -12,7 +12,7 @@ on:
     - cron: "7 * * * *"
 permissions:
   actions: write
-  contents: read
+  contents: write
 concurrency:
   group: maestro
   cancel-in-progress: false
@@ -20,6 +20,16 @@ jobs:
   maestro:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Senhas cadastradas no ADM (Apps Script) para data/chaves.json
+        run: |
+          node build/sync_chaves.js || echo "sync de senhas falhou; segue"
+          if ! git diff --quiet data/chaves.json; then
+            git config user.name "robo-bi"; git config user.email "robo-bi@users.noreply.github.com"
+            node -e "require('fs').writeFileSync('data/version.json', JSON.stringify({v: Date.now()}))"
+            git add data/chaves.json data/version.json && git commit -m "Senhas da Equipe: chaves novas do ADM"
+            for i in 1 2 3; do git -c http.version=HTTP/1.1 push origin HEAD:main && break; git fetch origin && git rebase origin/main; done
+          fi
       - name: Disparar robos atrasados
         env:
           GH_TOKEN: ${{ github.token }}
