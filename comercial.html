@@ -2117,7 +2117,7 @@ async function principiaCofre(){
       {t:'Data',k:x=>x.ms||0,f:x=>x.ms?new Date(x.ms).toLocaleDateString('pt-BR'):''},{t:'Aluno',k:x=>x.nome},{t:'Telefone',k:x=>x.tel},{t:'Curso',k:x=>x.curso},
       {t:'Vendedor',k:x=>x.vendedor},{t:'Valor',n:1,k:x=>+x.valor||0,f:x=>brl2(+x.valor||0)},{t:'Forma',k:x=>x.forma},
       {t:'Situação',k:x=>x.status,f:x=>el('span',{class:'pill '+grp(x.grupo),text:x.status||'–'})}],ls,{sort:0,vazio:'Nenhum aluno na Principia agora.'})));
-  }catch(e){box.appendChild(card('Alunos na Principia','A lista aberta de alunos entra na próxima atualização da Principia.'))}
+  }catch(e){box.textContent=''}
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#t-principia');if(b)setTimeout(principiaCofre,250)});
 if(location.hash==='#principia')setTimeout(principiaCofre,800);
@@ -3176,7 +3176,7 @@ window.AGORA={"esp":{"total":310,"faixas":[9,21,7,273],"por_funil":[["Comercial"
   sStat.appendChild(new Option('Em aberto (ainda dá para vender)', '_aberto'));
   GRUPOS.forEach(function (g) { sStat.appendChild(new Option(g[1], g[0])) });
   sVend.appendChild(new Option('Toda a equipe', ''));
-  try { var sv = JSON.parse(localStorage.getItem('gn_pv_filtro') || 'null'); if (sv) { iBusca.value = sv.b || ''; sStat.value = sv.s || ''; cPar.checked = !!sv.p; S0v = sv.v || '' } } catch (e) { }
+  try { var sv = JSON.parse(localStorage.getItem('gn_pv_filtro') || 'null'); if (sv) { sStat.value = sv.s || ''; cPar.checked = !!sv.p; S0v = sv.v || '' } } catch (e) { }
   var S0v;
 
   // ---------- estado ----------
