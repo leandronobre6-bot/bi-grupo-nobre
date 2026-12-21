@@ -38,6 +38,10 @@ async function main() {
   for (const n of nomes) out.pacotes[n] = await cifraPara(chaves[n].pub, { vendedor: n, linhas: porDono[n] || [] });
   out.pacotes.__master = await cifraPara(chaves.__master.pub, { vendedor: 'Diretoria', linhas: linhas.map(l => ({ id: l.id, nome: l.nome || '', tel: l.telFmt || l.tel || '', curso: l.curso || '', turma: l.turma || '', vendedor: l.vendedor || '', valor: l.valor || 0, forma: l.forma || '', status: l.status || '', grupo: l.grupo || '', parado: !!l.parado, ms: l.ms || 0 })) });
   fs.writeFileSync(path.join(RAIZ, 'data', 'principia_cripto.json'), JSON.stringify(out));
+  const aberto = { gerado: out.gerado, atualizado_painel: out.atualizado_painel, total: linhas.length,
+    linhas: linhas.map(l => ({ id: l.id, nome: l.nome || '', tel: l.telFmt || l.tel || '', curso: l.curso || '', turma: l.turma || '', vendedor: l.vendedor || '', valor: l.valor || 0, forma: l.forma || '', status: l.status || '', grupo: l.grupo || '', ms: l.ms || 0 })) };
+  fs.writeFileSync(path.join(RAIZ, 'data', 'principia_aberto.json'), JSON.stringify(aberto));
+
   console.log('OK: data/principia_cripto.json com ' + linhas.length + ' alunos; por vendedor: ' + JSON.stringify(Object.fromEntries(nomes.map(n => [n, (porDono[n] || []).length]))) + '; sem vendedor da equipe (so na master): ' + semDono);
 }
 main().catch(e => { console.error('FALHA:', e.message || e); process.exit(1); });

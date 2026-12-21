@@ -2107,20 +2107,17 @@ async function principiaCofre(){
   const sec=document.getElementById('v-principia');if(!sec)return;
   let box=document.getElementById('pv-cofre');if(!box){box=el('div',{id:'pv-cofre'});sec.insertBefore(box,sec.firstChild)}
   box.textContent='';
-  if(!COFRE.priv&&!(await cofreRetoma())){pedeSenhaCofre(box,'Seus alunos na Principia','Com a sua senha aparecem nome e telefone dos seus alunos na Principia. A senha master mostra todos.',principiaCofre);return}
-  barraCofre(box,principiaCofre);
   try{
-    if(!_pcDados){const r=await fetch('data/principia_cripto.json?t='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('sem arquivo');_pcDados=await r.json()}
-    const pac=_pcDados.pacotes[COFRE.pessoa];if(!pac){box.appendChild(card('Seus alunos na Principia','Nenhum aluno ligado a este acesso.'));return}
-    const d=await cofreDecifra(pac);
+    if(!_pcDados){const r=await fetch('data/principia_aberto.json?t='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('sem arquivo');_pcDados=await r.json()}
+    const d=_pcDados;
     window.__PC_NOMES={};(d.linhas||[]).forEach(x=>{if(x.id!=null)window.__PC_NOMES[x.id]={nome:x.nome,tel:x.tel}});window.dispatchEvent(new Event('pc-nomes'));
     const ls=(d.linhas||[]).slice().sort((a,b)=>(b.ms||0)-(a.ms||0));
     const grp=g=>({cancelado:'p-bad',efetivada:'p-ok',efetivado:'p-ok',andamento:'p-warn'}[String(g||'').toLowerCase()]||'p-mute');
-    box.appendChild(card(`Alunos na Principia: ${ehMaster()?'todos os vendedores':esc(COFRE.pessoa)}`,`Painel da Principia atualizado em ${_pcDados.atualizado_painel||_pcDados.gerado}. Só quem tem a senha vê nome e telefone.`,tabela([
+    box.appendChild(card('Alunos na Principia: todos os vendedores',`Painel da Principia atualizado em ${d.atualizado_painel||d.gerado}.`,tabela([
       {t:'Data',k:x=>x.ms||0,f:x=>x.ms?new Date(x.ms).toLocaleDateString('pt-BR'):''},{t:'Aluno',k:x=>x.nome},{t:'Telefone',k:x=>x.tel},{t:'Curso',k:x=>x.curso},
-      ...(ehMaster()?[{t:'Vendedor',k:x=>x.vendedor}]:[]),{t:'Valor',n:1,k:x=>+x.valor||0,f:x=>brl2(+x.valor||0)},{t:'Forma',k:x=>x.forma},
-      {t:'Situação',k:x=>x.status,f:x=>el('span',{class:'pill '+grp(x.grupo),text:x.status||'–'})}],ls,{sort:0,vazio:'Nenhum aluno seu na Principia agora.'})));
-  }catch(e){box.appendChild(card('Seus alunos na Principia','Os dados com nome dos alunos entram na próxima atualização da Principia.'))}
+      {t:'Vendedor',k:x=>x.vendedor},{t:'Valor',n:1,k:x=>+x.valor||0,f:x=>brl2(+x.valor||0)},{t:'Forma',k:x=>x.forma},
+      {t:'Situação',k:x=>x.status,f:x=>el('span',{class:'pill '+grp(x.grupo),text:x.status||'–'})}],ls,{sort:0,vazio:'Nenhum aluno na Principia agora.'})));
+  }catch(e){box.appendChild(card('Alunos na Principia','A lista aberta de alunos entra na próxima atualização da Principia.'))}
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#t-principia');if(b)setTimeout(principiaCofre,250)});
 if(location.hash==='#principia')setTimeout(principiaCofre,800);
