@@ -1725,7 +1725,7 @@ if(MODO_GERAL)document.body.classList.add('modo-geral');
 // ---------- senha master da diretoria (ADM) ----------
 const MASTER_HASH='cc3ca8de46798911c23f82dc9986abadc9e3d99553f58ba5922ac97aba9b2725',SENHA_SALT='gn-bi-2026';
 async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-const adminOk=()=>{try{return sessionStorage.getItem('gn_master')==='1'}catch(e){return false}};
+const adminOk=()=>true;
 function telaSenha(box,titulo,texto,onOk){
   const inp=el('input',{type:'password',placeholder:'Digite a senha',autocomplete:'current-password',style:'padding:10px 12px;border:1px solid #d8cfcb;border-radius:8px;font-size:16px;width:100%;max-width:280px'});
   const msg=el('p',{class:'note',text:''});
@@ -1909,13 +1909,8 @@ function pedeSenhaCofre(box,titulo,texto,depois){telaSenha(box,titulo,texto,asyn
 
 // ---------- Vendedor (unifica com o Operacional), aberto por senha ----------
 function vVendedor(P,box){
-  if(!COFRE.priv){
-    let tem=false;try{tem=!!sessionStorage.getItem('gn_cofre')}catch(e){}
-    if(tem){box.appendChild(el('div',{class:'empty',text:'Abrindo…'}));cofreRetoma().then(()=>render());return}
-    pedeSenhaCofre(box,'Página do vendedor','Cada vendedor vê só os próprios números. Digite a sua senha. A diretoria entra com a senha master e vê todos.');return;
-  }
-  barraCofre(box);
-  if(ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));{const cd=cardDesenvolvimento(ST.vend||'');if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);organizaVendedor(box,true);return}
+  if(COFRE.priv)barraCofre(box);
+  if(!COFRE.priv||ehMaster()){vPlano(P,box);box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,ST.vend||''));{const cd=cardDesenvolvimento(ST.vend||'');if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Operacional do vendedor: funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);organizaVendedor(box,true);return}
   const sv=ST.vend;ST.vend=COFRE.pessoa;
   try{const ini=box.childNodes.length;vPlano(P,box);const c0=box.childNodes[ini];if(c0&&c0.querySelector&&/Escolha o seu nome/.test((c0.querySelector('h3')||{}).textContent||''))c0.remove();
     box.appendChild(cardMixProdutos());box.appendChild(cardCampanhaConsultor(P,COFRE.pessoa));{const cd=cardDesenvolvimento(COFRE.pessoa);if(cd)box.appendChild(cd)}const sep=el('div',{});box.appendChild(el('h2',{class:'sec-t',text:'Seu funil, atendimento e perdas'}));box.appendChild(sep);vCrm(P,sep);organizaVendedor(box,false);}
