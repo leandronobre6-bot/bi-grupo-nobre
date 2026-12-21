@@ -1723,7 +1723,7 @@ function roiIndivView(x,box){
 const MODO_GERAL=/[?&]modo=geral\b/.test(location.search); // aberto dentro do BI Geral (diretoria)
 if(MODO_GERAL)document.body.classList.add('modo-geral');
 // ---------- senha master da diretoria (ADM) ----------
-const MASTER_HASH='14ac48eb79fdfabb37d3cd222f1d827e6c0a677e07099a30ae3e92f244458e16',SENHA_SALT='gn-bi-2026';
+const MASTER_HASH='cc3ca8de46798911c23f82dc9986abadc9e3d99553f58ba5922ac97aba9b2725',SENHA_SALT='gn-bi-2026';
 async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const adminOk=()=>{try{return sessionStorage.getItem('gn_master')==='1'}catch(e){return false}};
 function telaSenha(box,titulo,texto,onOk){
