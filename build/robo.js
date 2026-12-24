@@ -135,7 +135,8 @@ async function main() {
       if (wons.length) {
         const w = wons.sort((a, b) => b.id - a.id)[0];
         await patch(w.id, { price: c.val, responsible_user_id: c.sid });
-        for (const o of opens) { console.log('PERDIDO lead aberto ' + o.id + ' (cliente ja tem venda ganha ' + w.id + ')'); await patch(o.id, { status_id: 143 }); perdidos++; }
+        // Lead aberto DEPOIS da venda e nova negociacao (regra do CEO 07/12/2026): continua aberto.
+        for (const o of opens.filter(o => o.created_at <= (w.closed_at || 0))) { console.log('PERDIDO lead aberto ' + o.id + ' (cliente ja tem venda ganha ' + w.id + ')'); await patch(o.id, { status_id: 143 }); perdidos++; }
         jaGanho++;
       } else if (opens.length) {
         const o = opens.sort((a, b) => b.id - a.id)[0];
