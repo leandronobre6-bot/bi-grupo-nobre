@@ -71,13 +71,24 @@ async function lerTudo(path, chave) {
   }
   throw new Error('busca de ' + chave + ' com paginas demais');
 }
+const normNome = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const idsDe = cts => [...new Set(cts.flatMap(c => ((c._embedded && c._embedded.leads) || []).map(l => l.id)))];
+async function lerLeads(ids) {
+  const leads = [];
+  for (let i = 0; i < ids.length; i += 40) leads.push(...await lerTudo('/api/v4/leads?' + ids.slice(i, i + 40).map(x => 'filter[id][]=' + x).join('&'), 'leads'));
+  return leads;
+}
+// Telefone digitado errado no Setti: antes de criar venda, procura contato com o MESMO nome completo (3+ palavras).
+async function leadsPorNome(nome) {
+  const n = normNome(nome); if (n.split(' ').length < 3) return [];
+  const cts = (await lerTudo('/api/v4/contacts?with=leads&query=' + encodeURIComponent(nome), 'contacts')).filter(c => normNome(c.name) === n);
+  return lerLeads(idsDe(cts));
+}
 async function leadsDoCliente(fone) {
   if (semDDI(fone).length < 10) throw new Error('telefone sem DDD no Setti');
   const cts = (await lerTudo('/api/v4/contacts?with=leads&query=' + encodeURIComponent(dg(fone).slice(-8)), 'contacts'))
     .filter(c => (c.custom_fields_values || []).some(f => f.field_code === 'PHONE' && f.values.some(v => mesmoFone(v.value, fone))));
-  const ids = [...new Set(cts.flatMap(c => ((c._embedded && c._embedded.leads) || []).map(l => l.id)))];
-  const leads = [];
-  for (let i = 0; i < ids.length; i += 40) leads.push(...await lerTudo('/api/v4/leads?' + ids.slice(i, i + 40).map(x => 'filter[id][]=' + x).join('&'), 'leads'));
+  const leads = await lerLeads(idsDe(cts));
   if (cts.length && !leads.length) console.log('Contato ja existe sem lead: ' + cts.map(c => c.id).join(','));
   return leads;
 }
@@ -131,7 +142,12 @@ async function main() {
   let criados = 0, ganhos = 0, jaGanho = 0, perdidos = 0, erros = 0;
   for (const c of clientes) {
     try {
-      const leads = (await leadsDoCliente(c.fone)).filter(l => SALES_PIPES.has(l.pipeline_id));
+      let achados = await leadsDoCliente(c.fone);
+      if (!achados.some(l => SALES_PIPES.has(l.pipeline_id) && l.status_id !== 143)) {
+        const ganho = (await leadsPorNome(c.nome)).filter(l => SALES_PIPES.has(l.pipeline_id) && l.status_id === 142);
+        if (ganho.length) { console.log('Achado pelo nome (telefone diferente no Setti): lead ' + ganho.map(l => l.id).join(',')); achados = ganho; }
+      }
+      const leads = achados.filter(l => SALES_PIPES.has(l.pipeline_id));
       const wons = leads.filter(l => l.status_id === 142);
       const opens = leads.filter(l => l.status_id !== 142 && l.status_id !== 143);
       if (wons.length) {
