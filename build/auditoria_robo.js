@@ -12,30 +12,22 @@ async function get(p) { for (let t = 1; t <= 5; t++) { await sleep(220 * t); try
     if (!r.ok) throw new Error('Setti ' + r.status); const d = (await r.json()).data || []; console.log('Setti ' + a + ': ' + d.length);
     for (const p of d) { const c = p.comprador || {}; for (const f of [c.celular, c.telefone]) { const k = chave(f); if (k) (comp[k] = comp[k] || []).push(1); } }
   }
-  const from = Math.floor(new Date('2026-11-29T00:00:00-03:00') / 1000), ev = {};
-  for (const tipo of ['sale_field_changed', 'lead_status_changed', 'entity_responsible_changed']) {
-    let n = 0; for (let p = 1; p <= 400; p++) {
-      const j = await get(`/api/v4/events?limit=100&page=${p}&filter[type][]=${tipo}&filter[created_by][]=0&filter[entity]=lead&filter[created_at][from]=${from}`);
-      const es = (j._embedded && j._embedded.events) || []; n += es.length;
-      for (const e of es) {
-        const b = (e.value_before || [])[0] || {}, a = (e.value_after || [])[0] || {};
-        let x; if (tipo[0] === 's') { if (!b.sale_field_value) continue; x = ['v', b.sale_field_value.sale, a.sale_field_value && a.sale_field_value.sale]; }
-        else if (tipo[0] === 'l') { x = ['s', b.lead_status && b.lead_status.id, a.lead_status && a.lead_status.id]; if (x[2] !== 142) continue; }
-        else x = ['r', b.responsible_user && b.responsible_user.id, a.responsible_user && a.responsible_user.id];
-        (ev[e.entity_id] = ev[e.entity_id] || []).push([e.created_at, ...x]);
-      }
-      if (!(j._links && j._links.next)) break;
-    } console.log(tipo + ': ' + n + ' eventos');
+  const from = Math.floor(new Date('2026-11-29T00:00:00-03:00') / 1000), ev = {}, leads = {}, cts = {};
+  for (const P of [13666616, 13717480, 14214880, 12843076, 14607980, 14703676]) for (let p = 1; p <= 40; p++) {
+    const j = await get(`/api/v4/leads?with=contacts&limit=250&page=${p}&filter[statuses][0][pipeline_id]=${P}&filter[statuses][0][status_id]=142&filter[updated_at][from]=${from}`);
+    for (const l of (j._embedded && j._embedded.leads) || []) { leads[l.id] = l; ev[l.id] = []; } if (!(j._links && j._links.next)) break;
   }
-  const ids = Object.keys(ev), leads = {}, cts = {};
-  for (let i = 0; i < ids.length; i += 50) for (const l of ((await get('/api/v4/leads?with=contacts&limit=250&' + ids.slice(i, i + 50).map(x => 'filter[id][]=' + x).join('&')))._embedded || {}).leads || []) leads[l.id] = l;
+  const ids = Object.keys(ev); console.log('Vendas ganhas mexidas desde 29/11: ' + ids.length + ' eventos');
   const cid = [...new Set(Object.values(leads).flatMap(l => l._embedded.contacts.map(c => c.id)))];
   for (let i = 0; i < cid.length; i += 50) for (const c of ((await get('/api/v4/contacts?limit=250&' + cid.slice(i, i + 50).map(x => 'filter[id][]=' + x).join('&')))._embedded || {}).contacts || []) cts[c.id] = (c.custom_fields_values || []).filter(f => f.field_code === 'PHONE').flatMap(f => f.values.map(v => chave(v.value))).filter(Boolean);
   let okc = 0, sumiu = 0; const br = t => new Date((t - 10800) * 1000).toISOString().slice(5, 16);
   for (const id of ids) {
     const l = leads[id]; if (!l) { if (ev[id].some(e => e[1] !== 'r')) sumiu++; continue; }
-    const h = ev[id].sort((a, b) => a[0] - b[0]); if (!h.some(e => e[1] !== 'r') && l.status_id !== 142) continue;
+    const h = ev[id].sort((a, b) => a[0] - b[0]); 
     const f = l._embedded.contacts.flatMap(c => cts[c.id] || []); if (f.some(k => comp[k])) { okc++; continue; }
+    const je = await get('/api/v4/events?limit=100&filter[entity]=lead&filter[entity_id][]=' + id + '&filter[created_at][from]=' + from + '&filter[type][]=sale_field_changed&filter[type][]=lead_status_changed&filter[type][]=entity_responsible_changed&filter[type][]=lead_added');
+    for (const e of ((je._embedded && je._embedded.events) || []).sort((x, y) => x.created_at - y.created_at)) { const g = v => { v = (v || [])[0] || {}; return v.sale_field_value ? v.sale_field_value.sale : v.lead_status ? v.lead_status.id : v.responsible_user ? v.responsible_user.id : ''; }; h.push([e.created_at, 'por' + e.created_by, e.type.slice(0, 12), g(e.value_before), g(e.value_after)]); }
+    if (!h.some(e => e[1] === 'por0')) { okc += 0; continue; }
     console.log('SEM COMPRADOR ' + JSON.stringify({ id: +id, st: l.status_id, pi: l.pipeline_id, val: l.price, u: l.responsible_user_id, fones: f.length, cr: br(l.created_at), fec: l.closed_at ? br(l.closed_at) : '', h: h.map(e => [br(e[0]), ...e.slice(1)].join(' ')) }));
   }
   console.log('RESUMO: com comprador no Setti=' + okc + ' | leads que nao existem mais=' + sumiu);
