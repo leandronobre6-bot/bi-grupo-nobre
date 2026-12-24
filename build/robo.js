@@ -101,7 +101,7 @@ async function main() {
   if (!SETTI_KEY || !KOMMO_TOKEN) throw new Error('Faltam segredos SETTI_KEY/KOMMO_TOKEN');
   console.log('== Robo conciliacao Setti->Kommo == DRY_RUN=' + DRY);
   const MESES = Number(process.env.MESES || 1); // 1 = mes atual + 1 anterior
-  { const u = await kget('/api/v4/users?limit=250'); USERS = ((u._embedded && u._embedded.users) || []).map(x => [x.id, String(x.name || '')]).filter(x => x[1]); console.log('Usuarios do Kommo lidos: ' + USERS.length); }
+  { const u = await kget('/api/v4/users?limit=250'); USERS = ((u._embedded && u._embedded.users) || []).map(x => [x.id, String(x.name || ''), !(x.rights && x.rights.is_active === false)]).filter(x => x[1]); console.log('Usuarios do Kommo lidos: ' + USERS.length); }
   const semVend = {};
   // 1) junta vendas fechadas do Setti por cliente (telefone), valor certo
   const byPhone = {};
@@ -113,7 +113,9 @@ async function main() {
       const fone = dg(comp.celular || comp.telefone); const l8 = fone.length >= 8 ? fone.slice(-8) : fone;
       if (!l8) continue;
       const vn = (p.vendedor && (p.vendedor.nome || p.vendedor.nm_vendedor)) || '';
-      const sid = sellerId(vn); if (sid === 0) continue; // Secretaria / administrativo
+      let sid = sellerId(vn);
+      // Vendedor desativado no Kommo (ex.: Matheus): a venda fica no usuario Grupo Nobre, so no Kommo (decisao do CEO 24/12/2026)
+      if (sid > 0 && USERS.some(u => u[0] === sid && !u[2])) sid = 14254259; if (sid === 0) continue; // Secretaria / administrativo
       if (sid === -1) { semVend[vn] = (semVend[vn] || 0) + 1; continue; } // vendedor sem usuario no Kommo
       const ehPos = (p.itens || []).some(it => /p[oó]s/i.test(nn(it.natureza)));
       const val = ehPos ? Math.round(p.vl_matricula || 0) : Math.round(p.vl_pedido || 0);
