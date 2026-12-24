@@ -51,7 +51,35 @@ async function kget(path) {
 async function kwrite(path, method, body) {
   if (DRY) return { _s: 'DRY' };
   const r = await fetch(KOMMO + path, { method, headers: { Authorization: 'Bearer ' + KOMMO_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({})); j._s = r.status; return j;
+  const j = await r.json().catch(() => ({})); j._s = r.status; if (!r.ok) throw new Error('Kommo HTTP ' + r.status + ' ao gravar (' + method + ')');
+  return j;
+}
+// Acha os leads SO dos contatos cujo telefone bate com o do cliente (ultimos 8 digitos + DDD).
+// A busca de leads do Kommo tambem casa pelo telefone da EMPRESA e devolvia leads de outras pessoas.
+// Qualquer resposta diferente de 200/204 lanca erro: nunca criar venda com base em busca que falhou.
+const semDDI = s => { const d = dg(s); return d.length > 11 && d.startsWith('55') ? d.slice(2) : d; };
+const mesmoFone = (a, b) => { a = semDDI(a); b = semDDI(b); return a.length >= 10 && b.length >= 10 && a.slice(0, 2) === b.slice(0, 2) && a.slice(-8) === b.slice(-8); };
+async function lerTudo(path, chave) {
+  const out = [];
+  for (let p = 1; p <= 20; p++) {
+    const j = await kget(path + '&limit=250&page=' + p);
+    if (j._s === 204) return out;
+    if (j._s !== 200) throw new Error('Kommo HTTP ' + j._s + ' na busca de ' + chave);
+    out.push(...((j._embedded && j._embedded[chave]) || []));
+    if (!(j._links && j._links.next)) return out;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  throw new Error('busca de ' + chave + ' com paginas demais');
+}
+async function leadsDoCliente(fone) {
+  if (semDDI(fone).length < 10) throw new Error('telefone sem DDD no Setti: ' + fone);
+  const cts = (await lerTudo('/api/v4/contacts?with=leads&query=' + encodeURIComponent(dg(fone).slice(-8)), 'contacts'))
+    .filter(c => (c.custom_fields_values || []).some(f => f.field_code === 'PHONE' && f.values.some(v => mesmoFone(v.value, fone))));
+  const ids = [...new Set(cts.flatMap(c => ((c._embedded && c._embedded.leads) || []).map(l => l.id)))];
+  const leads = [];
+  for (let i = 0; i < ids.length; i += 40) leads.push(...await lerTudo('/api/v4/leads?' + ids.slice(i, i + 40).map(x => 'filter[id][]=' + x).join('&'), 'leads'));
+  if (cts.length && !leads.length) console.log('Contato ja existe sem lead: ' + cts.map(c => c.id).join(','));
+  return leads;
 }
 const patch = (id, body) => kwrite('/api/v4/leads/' + id, 'PATCH', body);
 
@@ -101,8 +129,7 @@ async function main() {
   let criados = 0, ganhos = 0, jaGanho = 0, perdidos = 0, erros = 0;
   for (const c of clientes) {
     try {
-      const q = await kget('/api/v4/leads?query=' + encodeURIComponent(c.fone) + '&limit=50');
-      const leads = ((q._embedded && q._embedded.leads) || []).filter(l => SALES_PIPES.has(l.pipeline_id));
+      const leads = (await leadsDoCliente(c.fone)).filter(l => SALES_PIPES.has(l.pipeline_id));
       const wons = leads.filter(l => l.status_id === 142);
       const opens = leads.filter(l => l.status_id !== 142 && l.status_id !== 143);
       if (wons.length) {
