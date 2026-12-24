@@ -72,7 +72,7 @@ async function lerTudo(path, chave) {
   throw new Error('busca de ' + chave + ' com paginas demais');
 }
 async function leadsDoCliente(fone) {
-  if (semDDI(fone).length < 10) throw new Error('telefone sem DDD no Setti: ' + fone);
+  if (semDDI(fone).length < 10) throw new Error('telefone sem DDD no Setti');
   const cts = (await lerTudo('/api/v4/contacts?with=leads&query=' + encodeURIComponent(dg(fone).slice(-8)), 'contacts'))
     .filter(c => (c.custom_fields_values || []).some(f => f.field_code === 'PHONE' && f.values.some(v => mesmoFone(v.value, fone))));
   const ids = [...new Set(cts.flatMap(c => ((c._embedded && c._embedded.leads) || []).map(l => l.id)))];
@@ -135,7 +135,7 @@ async function main() {
       if (wons.length) {
         const w = wons.sort((a, b) => b.id - a.id)[0];
         await patch(w.id, { price: c.val, responsible_user_id: c.sid });
-        for (const o of opens) { await patch(o.id, { status_id: 143 }); perdidos++; }
+        for (const o of opens) { console.log('PERDIDO lead aberto ' + o.id + ' (cliente ja tem venda ganha ' + w.id + ')'); await patch(o.id, { status_id: 143 }); perdidos++; }
         jaGanho++;
       } else if (opens.length) {
         const o = opens.sort((a, b) => b.id - a.id)[0];
@@ -143,12 +143,13 @@ async function main() {
         for (const x of opens) { if (x.id !== o.id) { await patch(x.id, { status_id: 143 }); perdidos++; } }
         ganhos++;
       } else {
+        console.log('CRIAR venda: telefone final ' + c.fone.slice(-4) + ' (' + c.fone.length + ' digitos), valor ' + c.val + ', vendedor ' + c.sid);
         const body = [{ name: c.nome, price: c.val, status_id: 142, pipeline_id: COMERCIAL, responsible_user_id: c.sid,
           _embedded: { contacts: [{ name: c.nome, custom_fields_values: [{ field_code: 'PHONE', values: [{ value: c.fone, enum_code: 'WORK' }] }] }] } }];
         await kwrite('/api/v4/leads/complex', 'POST', body);
         criados++;
       }
-    } catch (e) { erros++; console.log('ERRO cliente ' + c.fone + ': ' + (e.message || e)); }
+    } catch (e) { erros++; console.log('ERRO cliente final ' + c.fone.slice(-4) + ': ' + (e.message || e)); }
   }
   console.log(`RESUMO: criados=${criados} ganhos_em_aberto=${ganhos} ja_ganho_ajustado=${jaGanho} leads_perdidos=${perdidos} erros=${erros}`);
   if (DRY) console.log('MODO TESTE: nada foi escrito no Kommo. Para valer, rode com DRY_RUN=false.');
